@@ -29,6 +29,37 @@ Limites : les fichiers relus venaient d'être écrits (disque « chaud ») ; auc
 Une compilation d'un autre projet a chevauché le tout début du premier lancement à 4 Go : sa première passe mesurée
 (65 chunks/s) est plus basse que les suivantes (75 à 80), et son total sous-estime peut-être un peu le débit.
 
+## Variation du jeu contre lui-même (13/12/2026)
+
+Avant de comparer le mod au jeu, on compare le jeu à lui-même : mêmes graine et rectangle (64 × 64 chunks), ordres de
+demande et nombres de fils différents, aucune optimisation. Outil : `tools/bench.ps1 -Mode window`, puis
+`gradlew compareWorlds`.
+
+| Dimension | Avant les décorations (`CARVERS`) | Monde terminé (`FULL`) |
+|---|---|---|
+| Overworld | identique | blocs : jusqu'à 987 368 différents (3 434 chunks) ; biomes et structures égaux |
+| Nether | 2 cellules de biome et 19 blocs différents | blocs : jusqu'à 1 437 131 ; les mêmes 2 cellules de biome |
+| End | identique | blocs : jusqu'à 1 337 (14 chunks) ; biomes et structures égaux |
+
+Causes relevées :
+
+- **Décoration** : arbres, poches de minerai et grottes luxuriantes débordent sur les chunks voisins, leur résultat
+  dépend de l'ordre de génération.
+- **Biomes à égalité** (Nether) : la recherche de biome du jeu garde le dernier résultat de chaque fil
+  (`Climate.RTree`), qui tranche entre deux biomes à égalité. Cause probable : les deux cellules oscillent entre deux
+  valeurs d'un lancement à l'autre.
+- **Structures** : le drapeau « spawner posé » (`hps`) d'un puits de mine est écrit pendant la décoration.
+
+Conséquences sur la comparaison :
+
+- Avant les décorations, elle reste exacte au bloc près : une valeur qu'aucune référence n'a produite échoue. Le
+  Nether demande plusieurs références.
+- Sur le monde terminé, la tolérance est le bruit mesuré entre références : une erreur de **moins d'environ
+  100 000 blocs** peut passer dans l'Overworld et le Nether. La comparaison avant décorations est la vraie garantie
+  pour le terrain.
+
+Limites : une seule graine, une seule zone, sans zone choisie pour ses structures.
+
 ## Pas encore mesuré
 
-Solo (client et serveur intégré), variation du jeu contre lui-même.
+Solo (client et serveur intégré) ; variation sur d'autres graines et sur des zones à structures.
