@@ -73,8 +73,8 @@ public final class Verdict {
     static Rule rule(Snapshot snapshot, Category category) {
         return switch (category) {
             case BIOMES, STRUCTURE_STARTS, REFERENCES -> Rule.STRICT;
-            case BLOCKS, BLOCK_ENTITIES -> snapshot == Snapshot.CARVERS ? Rule.STRICT : Rule.WITHIN_NOISE;
-            case HEIGHTMAPS -> snapshot == Snapshot.CARVERS ? Rule.REPORT_ONLY : Rule.WITHIN_NOISE;
+            case BLOCKS, BLOCK_ENTITIES, HEIGHTMAPS ->
+                    snapshot == Snapshot.CARVERS ? Rule.STRICT : Rule.WITHIN_NOISE;
             case ENTITIES, LIGHT -> Rule.REPORT_ONLY;
         };
     }

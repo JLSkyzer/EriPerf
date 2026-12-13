@@ -191,6 +191,18 @@ class VerdictTest {
         assertEquals(1, verdict.result(Category.BLOCKS).elements());
     }
 
+    /** Le relief doit être strictement identique : une carte de hauteur différente avant décorations fait échouer. */
+    @Test
+    void carversHeightmapsMustMatch() throws IOException {
+        Path reference = carversWorld("h1", chunks -> {
+        });
+        Path candidate = carversWorld("h2", chunks -> chunks.get(0).heightmaps.get("WORLD_SURFACE")[0] = 90);
+
+        Verdict verdict = carvers(reference, candidate);
+        assertFalse(verdict.passed(), verdict.report());
+        assertEquals(1, verdict.result(Category.HEIGHTMAPS).elements());
+    }
+
     @Test
     void entitiesAndLightDoNotAffectVerdict() throws IOException {
         byte[] lit = new byte[2048];
