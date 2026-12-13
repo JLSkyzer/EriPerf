@@ -10,6 +10,21 @@ group = mod_group_id
 base { archivesName = "${mod_id}-forge-${minecraft_version}" }
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
+// bench : mod d'essai (mesure), jamais livré. compare : programme hors jeu qui compare deux mondes.
+sourceSets {
+    bench
+    benchTest
+    compare
+    compareTest
+}
+
+configurations {
+    benchImplementation.extendsFrom implementation
+    benchTestImplementation.extendsFrom benchImplementation
+    compareImplementation.extendsFrom implementation
+    compareTestImplementation.extendsFrom compareImplementation
+}
+
 minecraft {
     mappings channel: 'official', version: minecraft_version
     copyIdeResources = true
@@ -38,6 +53,29 @@ repositories { mavenCentral() }
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    benchTestImplementation sourceSets.bench.output
+    compareTestImplementation sourceSets.compare.output
+    ['benchTest', 'compareTest'].each { set ->
+        add("${set}Implementation", 'org.junit.jupiter:junit-jupiter:5.10.2')
+        add("${set}RuntimeOnly", 'org.junit.platform:junit-platform-launcher:1.10.2')
+    }
+}
+
+['benchTest', 'compareTest'].each { name ->
+    def tests = tasks.register(name, Test) {
+        group = 'verification'
+        testClassesDirs = sourceSets[name].output.classesDirs
+        classpath = sourceSets[name].runtimeClasspath
+        useJUnitPlatform()
+    }
+    tasks.named('check') { dependsOn tests }
+}
+
+tasks.register('compareWorlds', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.compare.runtimeClasspath
+    mainClass = 'fr.eriniumgroup.eriperf.compare.Main'
 }
 
 tasks.named('processResources', ProcessResources).configure {
