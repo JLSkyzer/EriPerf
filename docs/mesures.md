@@ -29,6 +29,42 @@ Limites : les fichiers relus venaient d'être écrits (disque « chaud ») ; auc
 Une compilation d'un autre projet a chevauché le tout début du premier lancement à 4 Go : sa première passe mesurée
 (65 chunks/s) est plus basse que les suivantes (75 à 80), et son total sous-estime peut-être un peu le débit.
 
+## Bases, mini PC : serveur dédié et solo (13/12/2026)
+
+Deuxième banc d'essai, pour mesurer sans occuper le PC de travail. Toujours **sans aucune optimisation**. Ses chiffres
+ne se comparent qu'entre eux, pas à ceux du Ryzen 7 5800X ci-dessus.
+
+- Machine : Ryzen 7 PRO 6850U (processeur de portable, 8 cœurs, 16 processeurs logiques), puce graphique intégrée
+  Radeon, 28 Go utilisables, Windows 11, mode d'alimentation « utilisation normale ». Des services web au repos tournent
+  à côté (0 à 23 % de processeur relevés avant chaque lancement).
+- Même version, même graine, mêmes outils ; `-Xmx8G`, trois lancements par situation. En solo, le client ouvre une
+  fenêtre (1280 × 720) dans la session Windows et rend avec la Radeon (OpenGL 4.6, pas en logiciel).
+
+| Situation | Passage 1 | Passage 2 | Passage 3 | Écart | Par passe (min à max) | Tick p95 |
+|---|---|---|---|---|---|---|
+| Serveur, génération (22 368 chunks) | 73,7 | 70,5 | 72,0 | 4,5 % | 67 à 77 | 14 à 16 ms |
+| Serveur, rechargement (44 736 chunks) | 571 | 540 | 508 | 13 % | 422 à 743 | 50 à 135 ms |
+| Solo, génération | 51,5 | 44,1 | 55,7 | 26 % | 29 à 56 | 36 à 42 ms |
+| Solo, rechargement | 71 | 94 | 100 | 41 % | 61 à 138 | 49 à 51 ms |
+
+Débits en chunks/s. Aucune passe rejetée.
+
+| Solo, images par seconde | Passage 1 | Passage 2 | Passage 3 |
+|---|---|---|---|
+| Pendant la génération : moyenne (1 % les plus lentes) | 164 (25) | 176 (28) | 212 (28) |
+| Pendant le rechargement | 190 (66) | 222 (67) | 245 (73) |
+
+Lecture :
+
+- **La génération sur serveur est la seule mesure assez stable pour juger un gain de 10 %** sur cette machine.
+- **Le solo ne l'est pas encore.** Le débit et les images par seconde montent d'un lancement au suivant ; le passage 2
+  en génération contient en plus une passe isolée à 29 chunks/s (206 s au lieu d'environ 110). Cause non identifiée.
+  Il faudra plus de passages, ou trouver la cause, avant de comparer avec et sans le mod.
+- Au rechargement en solo, le débit est environ 6 fois plus bas que sur le serveur dédié, alors que le processeur
+  n'est occupé qu'à 3,4 cœurs et que le tick p95 reste à 50 ms : il semble limité par le rythme des ticks plutôt que
+  par le calcul (non vérifié).
+- Un monde généré là avant les décorations est identique, au bloc près, à deux mondes du PC principal de même graine.
+
 ## Variation du jeu contre lui-même (13/12/2026)
 
 Avant de comparer le mod au jeu, on compare le jeu à lui-même : mêmes graine et rectangle (64 × 64 chunks), ordres de
@@ -93,4 +129,4 @@ Limites : deux graines, une seule zone, sans zone choisie pour ses structures.
 
 ## Pas encore mesuré
 
-Solo (client et serveur intégré) ; variation sur des zones choisies pour leurs structures.
+Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures.
