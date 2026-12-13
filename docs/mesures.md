@@ -26,6 +26,8 @@ Lecture :
   rechargement × 1,4 ≈ 965.
 
 Limites : les fichiers relus venaient d'être écrits (disque « chaud ») ; aucun client ; aucun autre mod.
+Une compilation d'un autre projet a chevauché le tout début du premier lancement à 4 Go : sa première passe mesurée
+(65 chunks/s) est plus basse que les suivantes (75 à 80), et son total sous-estime peut-être un peu le débit.
 
 ## Pas encore mesuré
 
