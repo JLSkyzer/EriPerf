@@ -1,6 +1,7 @@
 ﻿<#
 .SYNOPSIS
-Mesure le débit de génération et de rechargement de chunks sur un serveur dédié Forge (mod d'essai eriperfbench).
+Mesure le débit de génération et de rechargement de chunks, sur un serveur dédié Forge ou en solo
+(mod d'essai eriperfbench).
 
 .DESCRIPTION
 Un seul lancement de Minecraft à la fois : le script passe par un fichier de verrou et une file d'attente
@@ -9,12 +10,21 @@ suffixe -attente). Il refuse si le verrou n'est pas vide, si quelqu'un d'autre e
 autre Minecraft tourne. Les résultats vont dans bench-results.jsonl du dossier de lancement, une ligne JSON
 par passe.
 
-Il n'écrit jamais eula.txt : accepter l'EULA de Minecraft revient à l'utilisateur.
+-Side solo lance le client de développement, sans aucune action humaine : il crée le monde (graine, difficulté
+facile, vue 12, simulation 10), fait la même mesure sur le serveur intégré, note les images par seconde
+(moyenne et 1 % les plus lentes), sauve, puis quitte. Sa fenêtre s'ouvre (1280 x 720, jamais en plein écran)
+et ne capture pas la souris ; ne pas la réduire. Son dossier de lancement est à part, les mondes sont sous
+saves/. Les images sont comptées pendant que le joueur reste au point d'apparition : les chunks mesurés sont
+loin de lui et ne lui sont pas envoyés.
+
+Il n'écrit jamais eula.txt : accepter l'EULA de Minecraft revient à l'utilisateur (serveur seulement).
 
 .EXAMPLE
 tools/bench.ps1 -Mode gen -Tag gen1
 tools/bench.ps1 -Mode reload -Tag reload1 -World gen1
 tools/bench.ps1 -Mode window -Tag carvers1 -Snapshot CARVERS -Order 1
+tools/bench.ps1 -Side solo -Mode gen -Tag solo1
+tools/bench.ps1 -Side solo -Mode reload -Tag solo-reload1 -World solo1
 
 Codes de sortie : 0 toutes les passes acceptées ; 1 échec ou passe rejetée ; 2 préalable manquant ;
 3 verrou indisponible.
@@ -22,6 +32,8 @@ Codes de sortie : 0 toutes les passes acceptées ; 1 échec ou passe rejetée ; 
 [CmdletBinding()]
 param(
     [ValidateSet('gen', 'reload', 'square', 'window')][string]$Mode = 'gen',
+    # server : serveur dédié ; solo : serveur intégré d'un client.
+    [ValidateSet('server', 'solo')][string]$Side = 'server',
     # Nom de la mesure ; par défaut le mode.
     [string]$Tag,
     # Nom du monde dans le dossier de lancement ; par défaut le Tag. « reload » relit un monde de « gen ».
@@ -35,7 +47,8 @@ param(
     [string]$LevelSeed = '4815162342',
     # Fils de fond de Minecraft (max.bg.threads) ; 0 : valeur du jeu.
     [int]$Threads = 0,
-    # Dossier de lancement ; par défaut BENCH_DIR, sinon run/bench du dépôt.
+    # Dossier de lancement ; par défaut BENCH_DIR, sinon run/bench du dépôt. En solo : BENCH_CLIENT_DIR,
+    # sinon run/bench-client.
     [string]$Dir,
     [int]$Port = 25610,
     # 0 : estimation selon le mode.
@@ -191,8 +204,9 @@ foreach ($name in @($Tag, $World)) {
 }
 if ($Order -and $Order -notmatch '^-?\d+$') { Write-Host "-Order attend un nombre entier."; exit 2 }
 if ($SimulateFailure -and -not $DryRun) { Write-Host "-SimulateFailure ne sert qu'avec -DryRun."; exit 2 }
-if (-not $Dir) { $Dir = $env:BENCH_DIR }
-if (-not $Dir) { $Dir = Join-Path $root 'run/bench' }
+$solo = $Side -eq 'solo'
+if (-not $Dir) { $Dir = if ($solo) { $env:BENCH_CLIENT_DIR } else { $env:BENCH_DIR } }
+if (-not $Dir) { $Dir = Join-Path $root $(if ($solo) { 'run/bench-client' } else { 'run/bench' }) }
 $Dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Dir)
 $lockPath = $env:BENCH_LOCK_FILE
 if (-not $lockPath) { $lockPath = Join-Path $HOME '.claude/lancement-minecraft.txt' }
@@ -201,13 +215,13 @@ $lockPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSP
 # Préalables, vérifiés avant de toucher au verrou.
 $missing = @()
 $eula = Join-Path $Dir 'eula.txt'
-if (-not ((Test-Path -LiteralPath $eula) -and (Test-EulaText ([IO.File]::ReadAllText($eula))))) {
+if (-not $solo -and -not ((Test-Path -LiteralPath $eula) -and (Test-EulaText ([IO.File]::ReadAllText($eula))))) {
     $missing += "EULA non acceptée : $eula ne contient pas eula=true. Lire https://aka.ms/MinecraftEULA puis écrire ce fichier soi-même ; ce script ne l'écrit jamais."
 }
-$worldPath = Join-Path $Dir $World
+$worldPath = Join-Path $Dir $(if ($solo) { "saves/$World" } else { $World })
 if ($Mode -eq 'reload') {
     if (-not (Test-Path -LiteralPath (Join-Path $worldPath 'level.dat'))) {
-        $missing += "Aucun monde à relire : $worldPath. Lancer d'abord -Mode gen -Tag $World."
+        $missing += "Aucun monde à relire : $worldPath. Lancer d'abord -Side $Side -Mode gen -Tag $World."
     }
 } elseif (Test-Path -LiteralPath $worldPath) {
     $missing += "Le monde $worldPath existe déjà : ses chunks ne seraient pas neufs. Choisir un autre -Tag ou -World."
@@ -223,12 +237,15 @@ if ($missing.Count -gt 0) {
 if ($EstimatedMinutes -le 0) {
     # Estimations, non mesurées avec cet outil.
     $EstimatedMinutes = @{ gen = 8; reload = 6; square = 8; window = 4 }[$Mode]
+    # Le client met plus longtemps à démarrer qu'un serveur.
+    if ($solo) { $EstimatedMinutes += 2 }
 }
 $id = 'eriperf-bench-{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), $PID
 $start = Get-Date
 $end = $start.AddMinutes($EstimatedMinutes)
-$line = '{0} - mesure de chunks {1} (serveur dedie, -Xmx{2}) - debut {3} - fin estimee {4} - sensible a la charge : oui - {5}' -f `
-    $Owner, $Mode, $Xmx, $start.ToString('HH:mm'), $end.ToString('HH:mm'), $id
+$task = if ($solo) { 'runBenchClient' } else { 'runBenchServer' }
+$line = '{0} - mesure de chunks {1} ({2}, -Xmx{3}) - debut {4} - fin estimee {5} - sensible a la charge : oui - {6}' -f `
+    $Owner, $Mode, $(if ($solo) { 'client solo' } else { 'serveur dedie' }), $Xmx, $start.ToString('HH:mm'), $end.ToString('HH:mm'), $id
 
 $code = 1
 $refusal = $null
@@ -242,7 +259,7 @@ try {
         Write-Host "Lancement refusé : $refusal"
         $code = 3
     } elseif ($DryRun) {
-        Write-Host "À blanc : rien n'est lancé."
+        Write-Host "À blanc : rien n'est lancé. Le lancement serait $task, monde $worldPath."
         if ($SimulateFailure) { throw "échec simulé du lancement" }
         $code = 0
     } else {
@@ -252,17 +269,21 @@ try {
             $code = 3
         } else {
             New-Item -ItemType Directory -Force -Path $Dir | Out-Null
-            $properties = @(
-                "level-name=$World", "level-seed=$LevelSeed", 'level-type=minecraft\:normal',
-                'online-mode=false', 'server-ip=127.0.0.1', "server-port=$Port",
-                'view-distance=12', 'simulation-distance=10', 'sync-chunk-writes=true',
-                'enable-status=false', 'spawn-protection=0', 'motd=mesure des chunks')
-            [IO.File]::WriteAllText((Join-Path $Dir 'server.properties'), (($properties -join "`n") + "`n"), $Utf8)
+            # En solo, les mêmes réglages passent par le mod d'essai et par options.txt (tâche prepareBenchClient).
+            if (-not $solo) {
+                $properties = @(
+                    "level-name=$World", "level-seed=$LevelSeed", 'level-type=minecraft\:normal',
+                    'online-mode=false', 'server-ip=127.0.0.1', "server-port=$Port",
+                    'view-distance=12', 'simulation-distance=10', 'sync-chunk-writes=true',
+                    'enable-status=false', 'spawn-protection=0', 'motd=mesure des chunks')
+                [IO.File]::WriteAllText((Join-Path $Dir 'server.properties'), (($properties -join "`n") + "`n"), $Utf8)
+            }
 
             $settings = @{
                 BENCH_DIR = $Dir; BENCH_XMX = $Xmx; BENCH_MODE = $Mode; BENCH_TAG = $Tag; BENCH_ID = $id
                 BENCH_WINDOW = "$Window"; BENCH_SNAPSHOT = $Snapshot; BENCH_ORDER = $Order; BENCH_DIMENSION = $Dimension
                 BENCH_THREADS = $(if ($Threads -gt 0) { "$Threads" } else { '' })
+                BENCH_WORLD = $World; BENCH_SEED = $LevelSeed
             }
             foreach ($key in $settings.Keys) {
                 $saved[$key] = [Environment]::GetEnvironmentVariable($key)
@@ -272,7 +293,7 @@ try {
             $log = Join-Path $Dir "bench-$Tag.log"
             $errors = Join-Path $Dir "bench-$Tag.err.log"
             # L'identifiant est aussi sur la ligne de commande du lanceur Gradle.
-            $gradle = '"{0}" runBenchServer --no-daemon --max-workers=2 -Deriperf.bench.id={1}' -f (Join-Path $root 'gradlew.bat'), $id
+            $gradle = '"{0}" {1} --no-daemon --max-workers=2 -Deriperf.bench.id={2}' -f (Join-Path $root 'gradlew.bat'), $task, $id
             if ($Offline) { $gradle += ' --offline' }
             Write-Host "Lancement, journal : $log ; fin estimée $($end.ToString('HH:mm'))."
             $launcher = Start-Process -FilePath $env:ComSpec -ArgumentList "/d /s /c `"$gradle`"" -WorkingDirectory $root `
@@ -289,12 +310,22 @@ try {
                 $results = @(Get-Content -LiteralPath $resultsPath -Encoding UTF8 |
                         Where-Object { $_.Contains($id) } | ForEach-Object { $_ | ConvertFrom-Json })
             }
-            $results | Format-Table passe, mesuree, chunks, chunksNeufs, secondes, chunksParSeconde, tickP95Ms,
-                chunksReecrits, @{ n = 'tasMaxMo'; e = { $_.memoire.tasMaxMo } }, rejetee -AutoSize | Out-String -Width 200 | Write-Host
+            $columns = @('passe', 'mesuree', 'chunks', 'chunksNeufs', 'secondes', 'chunksParSeconde', 'tickP95Ms',
+                'chunksReecrits', @{ n = 'tasMaxMo'; e = { $_.memoire.tasMaxMo } })
+            if ($solo) {
+                $columns += @{ n = 'fps'; e = { $_.fps.moyenne } }
+                $columns += @{ n = 'fps1pc'; e = { $_.fps.lentes1pc } }
+            }
+            $results | Format-Table -Property ($columns + 'rejetee') -AutoSize | Out-String -Width 200 | Write-Host
             $rejected = @($results | Where-Object { $_.rejetee })
             foreach ($r in $rejected) { Write-Host "REJETÉE $($r.passe) : $($r.motifs -join ' ; ')" }
+            # En solo, le client doit aussi avoir sauvé et fermé le monde avant de quitter.
+            $closed = -not $solo -or [bool](Select-String -LiteralPath $log -SimpleMatch '[BENCH] SOLO FERME' -Quiet)
+            Select-String -LiteralPath $log -SimpleMatch '[BENCH] ECHEC' | ForEach-Object { Write-Host $_.Line }
             if (-not $finished) {
-                Write-Host "Le serveur n'est pas allé au bout : voir $log et $errors."
+                Write-Host "La mesure n'est pas allée au bout : voir $log et $errors."
+            } elseif (-not $closed) {
+                Write-Host "Le client n'a pas fermé le monde proprement : voir $log et $errors."
             } elseif (@($results | Where-Object { $_.mesuree }).Count -eq 0) {
                 Write-Host "Aucune passe mesurée dans $resultsPath."
             } elseif ($rejected.Count -eq 0) {

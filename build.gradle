@@ -40,31 +40,42 @@ minecraft {
             workingDirectory project.file('run/server')
             args '--nogui'
         }
-        // Mesure : lancé par tools/bench.ps1, réglé par variables d'environnement. Jamais livré.
-        benchServer {
-            workingDirectory project.file(System.getenv('BENCH_DIR') ?: 'run/bench')
-            args '--nogui'
-            jvmArgs "-Xms${System.getenv('BENCH_XMX') ?: '4G'}", "-Xmx${System.getenv('BENCH_XMX') ?: '4G'}"
-            [mode: 'gen', tag: 'gen', window: '800', snapshot: 'FULL', order: '', dimension: 'overworld', id: 'manuel'].each { key, fallback ->
-                property "bench.${key}", System.getenv("BENCH_${key.toUpperCase()}") ?: fallback
+        // Mesure : lancée par tools/bench.ps1, réglée par variables d'environnement. Jamais livrée.
+        // benchServer : serveur dédié ; benchClient : solo, sur le serveur intégré d'un client.
+        [benchServer: 'run/bench', benchClient: 'run/bench-client'].each { name, folder ->
+            "${name}" {
+                workingDirectory project.file(System.getenv('BENCH_DIR') ?: folder)
+                jvmArgs "-Xms${System.getenv('BENCH_XMX') ?: '4G'}", "-Xmx${System.getenv('BENCH_XMX') ?: '4G'}"
+                [mode: 'gen', tag: 'gen', window: '800', snapshot: 'FULL', order: '', dimension: 'overworld', id: 'manuel'].each { key, fallback ->
+                    property "bench.${key}", System.getenv("BENCH_${key.toUpperCase()}") ?: fallback
+                }
+                // Fils de fond de Minecraft, seulement si demandé.
+                if (System.getenv('BENCH_THREADS')) {
+                    property 'max.bg.threads', System.getenv('BENCH_THREADS')
+                }
+                mods {
+                    eriperfbench { source sourceSets.bench }
+                }
             }
-            // Fils de fond de Minecraft, seulement si demandé.
-            if (System.getenv('BENCH_THREADS')) {
-                property 'max.bg.threads', System.getenv('BENCH_THREADS')
-            }
-            mods {
-                eriperfbench { source sourceSets.bench }
-            }
+        }
+        benchServer { args '--nogui' }
+        benchClient {
+            args '--width', '1280', '--height', '720'
+            property 'bench.solo', 'true'
+            // Le serveur dédié lit ces deux réglages dans server.properties, écrit par le script.
+            property 'bench.world', System.getenv('BENCH_WORLD') ?: 'gen'
+            property 'bench.seed', System.getenv('BENCH_SEED') ?: '4815162342'
         }
     }
 }
 
-// ForgeGradle n'attache son modèle « server » qu'à la configuration de ce nom, et fusionne les
-// configurations par ordre alphabétique : « parent runs.server » dans benchServer arriverait avant le
-// modèle (pas de classe principale). On fusionne donc le même modèle dans benchServer, avant que la
-// tâche runBenchServer soit créée.
+// ForgeGradle n'attache ses modèles « server » et « client » qu'aux configurations de ces noms, et
+// fusionne les configurations par ordre alphabétique : « parent runs.server » dans benchServer arriverait
+// avant le modèle (pas de classe principale). On fusionne donc les mêmes modèles dans benchServer et
+// benchClient, avant que leurs tâches run soient créées.
 gradle.projectsEvaluated {
     minecraft.runs.server.parents.each { minecraft.runs.benchServer.merge(it, false) }
+    minecraft.runs.client.parents.each { minecraft.runs.benchClient.merge(it, false) }
 }
 
 mixin {
@@ -101,6 +112,15 @@ tasks.register('compareWorlds', JavaExec) {
     classpath = sourceSets.compare.runtimeClasspath
     mainClass = 'fr.eriniumgroup.eriperf.compare.Main'
 }
+
+// options.txt du client de mesure, écrit avant que le jeu ne le lise : pas de question du narrateur,
+// pas de pause au focus perdu, pas de plein écran, distances du serveur.
+tasks.register('prepareBenchClient', JavaExec) {
+    classpath = sourceSets.bench.runtimeClasspath
+    mainClass = 'fr.eriniumgroup.eriperf.bench.ClientOptions'
+    args project.file(System.getenv('BENCH_DIR') ?: 'run/bench-client').absolutePath
+}
+tasks.matching { it.name == 'runBenchClient' }.configureEach { dependsOn 'prepareBenchClient' }
 
 tasks.named('processResources', ProcessResources).configure {
     def values = [

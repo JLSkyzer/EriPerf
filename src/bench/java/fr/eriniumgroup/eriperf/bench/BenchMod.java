@@ -27,6 +27,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
+import fr.eriniumgroup.eriperf.bench.client.SoloDriver;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -36,6 +37,7 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.ChunkDataEvent;
@@ -43,11 +45,13 @@ import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 import org.slf4j.Logger;
 
 /**
  * Mod d'essai, jamais livré : mène des rectangles de chunks à une étape par des tickets, chronomètre,
- * puis les décharge et écrit le monde. Réglé par les propriétés système {@code bench.*}.
+ * puis les décharge et écrit le monde. Réglé par les propriétés système {@code bench.*}. La même mesure
+ * sert au serveur dédié et au serveur intégré d'un client ({@code bench.solo}, voir {@link SoloDriver}).
  */
 @Mod(BenchMod.MODID)
 public final class BenchMod {
@@ -82,6 +86,14 @@ public final class BenchMod {
     private State state = State.SETTLE;
     private MinecraftServer server;
     private ServerLevel level;
+    /** Serveur intégré d'un client : un joueur est là et le client rend des images. */
+    private boolean solo;
+    private int playerSince = -1;
+    private int lastLoad;
+    private final Frames frames = new Frames();
+    private Frames.Fps fps;
+    /** Lu par le fil du client : en solo, c'est lui qui ferme le monde. */
+    private volatile boolean finished;
     private int ticksInState;
     private int baseline = -1;
 
@@ -129,6 +141,10 @@ public final class BenchMod {
         phases = phasesOf(mode);
         sampler.start();
         MinecraftForge.EVENT_BUS.register(this);
+        // SoloDriver touche aux classes du client : il n'est chargé que là.
+        if (FMLEnvironment.dist == Dist.CLIENT && Boolean.getBoolean("bench.solo")) {
+            SoloDriver.start(frames, () -> finished);
+        }
     }
 
     private static List<Phase> phasesOf(String mode) {
@@ -191,6 +207,7 @@ public final class BenchMod {
     @SubscribeEvent
     public void onStarted(ServerStartedEvent event) {
         server = event.getServer();
+        solo = !server.isDedicatedServer();
         level = server.getLevel(dimension);
         if (level == null) {
             throw new IllegalStateException("dimension absente : " + dimension.location());
@@ -203,6 +220,9 @@ public final class BenchMod {
 
     @SubscribeEvent
     public void onChunkLoad(ChunkEvent.Load event) {
+        if (solo && state == State.SETTLE && event.getLevel() instanceof ServerLevel) {
+            lastLoad = ticksInState;
+        }
         if (state != State.RUN || !full() || event.getLevel() != level) {
             return;
         }
@@ -258,6 +278,15 @@ public final class BenchMod {
 
     private void settle() {
         ServerChunkCache cache = level.getChunkSource();
+        // Avant le premier relevé de base, laisser le joueur charger sa vue.
+        if (solo && baseline < 0) {
+            if (playerSince < 0 && !server.getPlayerList().getPlayers().isEmpty()) {
+                playerSince = ticksInState;
+            }
+            if (!SoloStart.ready(ticksInState, playerSince, lastLoad)) {
+                return;
+            }
+        }
         if (ticksInState < 100) {
             return;
         }
@@ -272,10 +301,16 @@ public final class BenchMod {
             state = State.DONE;
             server.saveEverything(true, true, true);
             log("FIN");
-            server.halt(false);
+            if (solo) {
+                finished = true;
+            } else {
+                server.halt(false);
+            }
             return;
         }
-        log("repos termine apres " + ticksInState + " ticks, chunks charges=" + loaded + " base=" + baseline);
+        log("repos termine apres " + ticksInState + " ticks, chunks charges=" + loaded + " base=" + baseline
+                + " distance de vue=" + server.getPlayerList().getViewDistance()
+                + " simulation=" + server.getPlayerList().getSimulationDistance());
         start(phases.get(phaseIndex));
     }
 
@@ -305,6 +340,7 @@ public final class BenchMod {
         state = State.RUN;
         ticksInState = 0;
         sampler.begin();
+        frames.begin();
         log("debut " + p.name() + " rectangle x0=" + rect.x0() + " z0=" + rect.z0() + " x1=" + rect.x1()
                 + " z1=" + rect.z1() + " chunks=" + rect.count());
         drive();
@@ -381,6 +417,7 @@ public final class BenchMod {
     /** Fin du chronomètre : relève les chiffres, lâche tout ; les comptes de sauvegarde continuent. */
     private void finishRun(Phase p, String status) {
         JsonObject samples = sampler.end();
+        fps = frames.end();
         sampleThreads(true);
         sampleLoad();
         int done = measure.done();
@@ -406,6 +443,7 @@ public final class BenchMod {
         line.addProperty("id", runId);
         line.addProperty("tag", tag);
         line.addProperty("mode", mode);
+        line.addProperty("cote", solo ? "solo" : "serveur");
         line.addProperty("passe", p.name());
         line.addProperty("mesuree", p.measured());
         line.addProperty("dimension", dimension.location().toString());
@@ -454,6 +492,9 @@ public final class BenchMod {
         });
         line.add("coeursParGroupe", groups);
         line.add("releves", samples);
+        if (solo) {
+            line.add("fps", fps.toJson());
+        }
         JsonArray seconds = new JsonArray();
         for (int count : perSecond) {
             seconds.add(count);
@@ -485,6 +526,9 @@ public final class BenchMod {
         line.addProperty("chunksEcrits", measure.written());
         line.addProperty("chunksAuDela", measure.beyondTarget());
         List<String> reasons = measure.rejections(runState, drained);
+        if (solo && phases.get(phaseIndex).measured() && fps.images() == 0) {
+            reasons.add("aucune image comptée");
+        }
         line.addProperty("rejetee", !reasons.isEmpty());
         JsonArray motives = new JsonArray();
         reasons.forEach(motives::add);
