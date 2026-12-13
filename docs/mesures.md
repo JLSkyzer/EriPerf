@@ -53,10 +53,15 @@ Causes relevées :
 Conséquences sur la comparaison :
 
 - Avant les décorations, elle reste exacte au bloc près : une valeur qu'aucune référence n'a produite échoue. Le
-  Nether demande plusieurs références.
+  Nether demande plusieurs références (avec 3, chacun des 4 mondes essayés passe contre les 3 autres).
 - Sur le monde terminé, la tolérance est le bruit mesuré entre références : une erreur de **moins d'environ
   100 000 blocs** peut passer dans l'Overworld et le Nether. La comparaison avant décorations est la vraie garantie
   pour le terrain.
+
+- Demander les chunks **dans le même ordre** ne suffit pas : deux générations identiques de l'Overworld diffèrent
+  encore de 630 772 blocs (3 041 chunks). Aucune comparaison stricte du monde terminé n'est donc possible en
+  régénérant. Pour les optimisations de lecture et d'écriture, relire un monde enregistré reste comparable au bloc
+  près (rien n'est régénéré).
 
 Limites : une seule graine, une seule zone, sans zone choisie pour ses structures.
 
