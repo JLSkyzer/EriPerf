@@ -186,10 +186,12 @@ class VerdictTest {
 
         Verdict verdict = full(world("c", chunks -> {
         }));
+        Verdict unseen = full(world("u", chunks -> chunks.get(0).biome(0, "minecraft:jungle")));
 
-        assertFalse(verdict.passed());
+        assertTrue(verdict.passed(), verdict.report());
         assertTrue(verdict.result(Category.BIOMES).referencesDiffer());
         assertFalse(verdict.result(Category.REFERENCES).referencesDiffer());
+        assertFalse(unseen.result(Category.BIOMES).passed(), unseen.report());
     }
 
     @Test
@@ -225,21 +227,28 @@ class VerdictTest {
         assertFalse(carvers(finished, references.get(0)).passed());
     }
 
+    /**
+     * Relevé sur le jeu seul, dans le Nether : deux lancements peuvent choisir deux biomes à égalité, et les blocs
+     * suivent. Une valeur que le jeu a produite dans une des références est acceptée, toute autre échoue.
+     */
     @Test
-    void carversBlocksMustMatchEveryReference() throws IOException {
-        Path first = carversWorld("k1", chunks -> {
-        });
-        Path second = carversWorld("k2", chunks -> chunks.get(0).block(0, "minecraft:dirt"));
-        Path same = carversWorld("k3", chunks -> {
-        });
+    void carversBlocksMustMatchOneReferenceAtEachPosition() throws IOException {
+        references = List.of(
+                carversWorld("k1", chunks -> {
+                }),
+                carversWorld("k2", chunks -> chunks.get(0).block(0, "minecraft:dirt")));
+        Path likeSecond = carversWorld("k3", chunks -> chunks.get(0).block(0, "minecraft:dirt"));
+        Path unseen = carversWorld("k4", chunks -> chunks.get(0).block(0, "minecraft:gravel"));
 
-        assertTrue(carvers(first, same).passed(), carvers(first, same).report());
-        Verdict verdict = Verdict.judge(Snapshot.CARVERS, List.of(first, second), same, OVERWORLD, TestWorld.AREA);
-        assertFalse(verdict.passed());
-        assertEquals(1, verdict.result(Category.BLOCKS).elements());
+        Verdict accepted = Verdict.judge(Snapshot.CARVERS, references, likeSecond, OVERWORLD, TestWorld.AREA);
+        Verdict refused = Verdict.judge(Snapshot.CARVERS, references, unseen, OVERWORLD, TestWorld.AREA);
+
+        assertTrue(accepted.passed(), accepted.report());
+        assertTrue(accepted.result(Category.BLOCKS).referencesDiffer());
+        assertFalse(refused.passed(), refused.report());
+        assertEquals(1, refused.result(Category.BLOCKS).elements());
     }
 
-    /** Le relief doit être strictement identique : une carte de hauteur différente avant décorations fait échouer. */
     @Test
     void carversHeightmapsMustMatch() throws IOException {
         Path reference = carversWorld("h1", chunks -> {

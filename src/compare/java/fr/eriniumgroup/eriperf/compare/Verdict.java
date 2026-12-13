@@ -18,8 +18,12 @@ import java.util.Set;
 /**
  * Juge un monde candidat contre des mondes de référence produits par le jeu de base avec la même graine.
  * <p>
- * Instantané {@code CARVERS} (avant les décorations) : tout doit être égal à chaque référence. Instantané
- * {@code FULL} : biomes et structures égaux ; pour les blocs, les cartes de hauteur et les blocs-entités, le
+ * Règle stricte : les blocs, biomes et cartes de hauteur du candidat doivent, position par position, être ceux d'une
+ * des références (le jeu seul tranche parfois autrement entre deux biomes à égalité) ; le reste doit être égal à
+ * chaque référence.
+ * <p>
+ * Instantané {@code CARVERS} (avant les décorations) : tout est strict. Instantané
+ * {@code FULL} : biomes et structures stricts ; pour les blocs, les cartes de hauteur et les blocs-entités, le
  * candidat ne doit pas s'écarter de la référence la plus proche plus que les références ne s'écartent entre elles,
  * catégorie par catégorie, sur toute la zone.
  */
@@ -41,7 +45,7 @@ public final class Verdict {
     }
 
     public enum Rule {
-        /** Égal à chaque référence. */
+        /** Aucune valeur que le jeu n'ait pas produite dans les références. */
         STRICT,
         /** Écart à la référence la plus proche borné par le plus grand écart entre références. */
         WITHIN_NOISE,
@@ -114,6 +118,7 @@ public final class Verdict {
             }
         }
 
+        WorldDiff unseen = new WorldDiff();
         List<String> problems = new ArrayList<>();
         for (int z = area.z0(); z <= area.z1(); z++) {
             for (int x = area.x0(); x <= area.x1(); x++) {
@@ -133,6 +138,7 @@ public final class Verdict {
                 if (problems.size() != before) {
                     continue;
                 }
+                unseen.addUnseen(chunk, loaded.get(0), loaded.subList(1, loaded.size()));
                 int pair = 0;
                 for (int i = 1; i < loaded.size(); i++) {
                     againstReferences.get(i - 1).add(chunk, loaded.get(0), loaded.get(i));
@@ -145,7 +151,11 @@ public final class Verdict {
 
         Map<Category, Result> results = new EnumMap<>(Category.class);
         for (Category category : Category.values()) {
-            results.put(category, result(rule(snapshot, category), category, againstReferences, betweenReferences));
+            Rule rule = rule(snapshot, category);
+            boolean perPosition = category == Category.BLOCKS || category == Category.BIOMES
+                    || category == Category.HEIGHTMAPS;
+            results.put(category, result(rule, category,
+                    rule == Rule.STRICT && perPosition ? List.of(unseen) : againstReferences, betweenReferences));
         }
         String header = "Instantané " + snapshot + ", " + dimension + ", chunks x " + area.x0() + ".." + area.x1()
                 + ", z " + area.z0() + ".." + area.z1() + ", " + references.size() + " référence(s)";

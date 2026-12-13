@@ -105,9 +105,7 @@ public final class WorldDiff {
     }
 
     void add(String chunk, ChunkData a, ChunkData b) {
-        count(Category.BLOCKS, chunk, sections(a.blocks, b.blocks, 4096));
-        count(Category.BIOMES, chunk, sections(a.biomes, b.biomes, 64));
-        count(Category.HEIGHTMAPS, chunk, heights(a.heightmaps, b.heightmaps));
+        addUnseen(chunk, a, List.of(b));
         count(Category.STRUCTURE_STARTS, chunk, decorated
                 ? differingKeys(withoutDecorationState(a.starts), withoutDecorationState(b.starts))
                 : differingKeys(a.starts, b.starts));
@@ -115,6 +113,19 @@ public final class WorldDiff {
         count(Category.BLOCK_ENTITIES, chunk, differingKeys(a.blockEntities, b.blockEntities));
         count(Category.ENTITIES, chunk, multiset(a.entities, b.entities));
         count(Category.LIGHT, chunk, light(a.light, b.light));
+    }
+
+    /**
+     * Blocs, biomes et cartes de hauteur : compte les positions dont la valeur de {@code candidate} n'est celle
+     * d'aucune référence.
+     */
+    void addUnseen(String chunk, ChunkData candidate, List<ChunkData> references) {
+        count(Category.BLOCKS, chunk,
+                sections(candidate.blocks, references.stream().map(data -> data.blocks).toList(), 4096));
+        count(Category.BIOMES, chunk,
+                sections(candidate.biomes, references.stream().map(data -> data.biomes).toList(), 64));
+        count(Category.HEIGHTMAPS, chunk,
+                heights(candidate.heightmaps, references.stream().map(data -> data.heightmaps).toList()));
     }
 
     private void count(Category category, String chunk, long differences) {
@@ -144,17 +155,18 @@ public final class WorldDiff {
     }
 
     /** Une section présente d'un seul côté diffère en entier. */
-    private static long sections(Map<Integer, String[]> a, Map<Integer, String[]> b, int size) {
+    private static long sections(Map<Integer, String[]> candidate, List<Map<Integer, String[]>> references, int size) {
+        Set<Integer> present = new HashSet<>(candidate.keySet());
+        references.forEach(reference -> present.addAll(reference.keySet()));
         long total = 0;
-        for (Integer y : union(a, b)) {
-            String[] first = a.get(y);
-            String[] second = b.get(y);
-            if (first == null || second == null) {
-                total += size;
+        for (Integer y : present) {
+            String[] values = candidate.get(y);
+            if (values == null) {
+                total += references.stream().allMatch(reference -> reference.containsKey(y)) ? size : 0;
                 continue;
             }
             for (int i = 0; i < size; i++) {
-                if (!first[i].equals(second[i])) {
+                if (!seen(values[i], references, y, i)) {
                     total++;
                 }
             }
@@ -162,22 +174,43 @@ public final class WorldDiff {
         return total;
     }
 
-    private static long heights(Map<String, int[]> a, Map<String, int[]> b) {
+    private static boolean seen(String value, List<Map<Integer, String[]>> references, int y, int index) {
+        for (Map<Integer, String[]> reference : references) {
+            String[] values = reference.get(y);
+            if (values != null && values[index].equals(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static long heights(Map<String, int[]> candidate, List<Map<String, int[]>> references) {
+        Set<String> present = new HashSet<>(candidate.keySet());
+        references.forEach(reference -> present.addAll(reference.keySet()));
         long total = 0;
-        for (String name : union(a, b)) {
-            int[] first = a.get(name);
-            int[] second = b.get(name);
-            if (first == null || second == null) {
-                total += 256;
+        for (String name : present) {
+            int[] values = candidate.get(name);
+            if (values == null) {
+                total += references.stream().allMatch(reference -> reference.containsKey(name)) ? 256 : 0;
                 continue;
             }
-            for (int i = 0; i < first.length; i++) {
-                if (first[i] != second[i]) {
+            for (int i = 0; i < values.length; i++) {
+                if (!seen(values[i], references, name, i)) {
                     total++;
                 }
             }
         }
         return total;
+    }
+
+    private static boolean seen(int value, List<Map<String, int[]>> references, String name, int index) {
+        for (Map<String, int[]> reference : references) {
+            int[] values = reference.get(name);
+            if (values != null && values[index] == value) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static <K> long differingKeys(Map<K, ?> a, Map<K, ?> b) {
