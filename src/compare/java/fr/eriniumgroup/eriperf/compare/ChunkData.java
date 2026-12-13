@@ -17,16 +17,23 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
- * Ce qui est comparé d'un chunk, décodé. Les champs qui dépendent du temps ({@code LastUpdate},
- * {@code InhabitedTime}) ne sont pas lus.
+ * Ce qui est comparé d'un chunk, décodé. Seuls les champs qui dépendent du temps ({@code LastUpdate},
+ * {@code InhabitedTime}) sont ignorés : une clé que ce lecteur ne connaît pas est comparée telle quelle.
  */
 final class ChunkData {
     private static final int BLOCKS_PER_SECTION = 4096;
     private static final int BIOMES_PER_SECTION = 64;
     private static final int COLUMNS = 256;
     private static final int LIGHT_BYTES = 2048;
+    /** Clés décodées à part, puis les deux qui dépendent du temps. Toutes les autres vont dans {@link #other}. */
+    private static final Set<String> CHUNK_KEYS = Set.of("Status", "sections", "Heightmaps", "structures",
+            "block_entities", "entities", "PostProcessing", "CarvingMasks", "block_ticks", "fluid_ticks",
+            "LastUpdate", "InhabitedTime");
+    private static final Set<String> SECTION_KEYS = Set.of("Y", "block_states", "biomes", "BlockLight", "SkyLight");
+    private static final Set<String> STRUCTURE_KEYS = Set.of("starts", "References");
 
     String status;
     /** Section (Y) vers ses 4096 états, palette décodée. */
@@ -42,6 +49,20 @@ final class ChunkData {
     final Map<String, Integer> entities = new HashMap<>();
     /** Couche de lumière et section vers ses 2048 octets. */
     final Map<String, byte[]> light = new HashMap<>();
+    /** Entités entières, identifiant compris : pour relire un monde enregistré. */
+    final Map<String, Integer> exactEntities = new HashMap<>();
+    /** Section et position à retraiter quand le chunk s'anime (nappes, fluides). */
+    final Map<String, Integer> postProcessing = new HashMap<>();
+    final Map<String, long[]> carvingMasks = new HashMap<>();
+    /** Ticks programmés, sans le délai restant, qui dépend de l'heure de l'enregistrement. */
+    final Map<String, Integer> ticks = new HashMap<>();
+    final Map<String, Integer> exactTicks = new HashMap<>();
+    /** Tout le reste du chunk, par clé. */
+    final Map<String, Tag> other = new HashMap<>();
+    /** Nombre de blocs de chaque état dans le chunk. */
+    final Map<String, Integer> stateCounts = new HashMap<>();
+    /** Nombre de blocs-entités de chaque forme : type et clés présentes. */
+    final Map<String, Integer> blockEntityShapes = new HashMap<>();
 
     /** Les fichiers d'un monde pour une dimension. */
     static final class Source {
@@ -90,7 +111,14 @@ final class ChunkData {
             CompoundTag section = sections.getCompound(i);
             int y = section.getByte("Y");
             if (section.contains("block_states", Tag.TAG_COMPOUND)) {
-                data.blocks.put(y, unpack(section.getCompound("block_states"), BLOCKS_PER_SECTION, true));
+                String[] states = unpack(section.getCompound("block_states"), BLOCKS_PER_SECTION, true);
+                data.blocks.put(y, states);
+                data.countStates(states);
+            }
+            for (String key : section.getAllKeys()) {
+                if (!SECTION_KEYS.contains(key)) {
+                    data.other.put("section " + y + " " + key, section.get(key));
+                }
             }
             if (section.contains("biomes", Tag.TAG_COMPOUND)) {
                 data.biomes.put(y, unpack(section.getCompound("biomes"), BIOMES_PER_SECTION, false));
@@ -128,6 +156,11 @@ final class ChunkData {
             }
             data.references.put(id, positions);
         }
+        for (String key : structures.getAllKeys()) {
+            if (!STRUCTURE_KEYS.contains(key)) {
+                data.other.put("structures " + key, structures.get(key));
+            }
+        }
 
         ListTag blockEntities = tag.getList("block_entities", Tag.TAG_COMPOUND);
         for (int i = 0; i < blockEntities.size(); i++) {
@@ -137,24 +170,73 @@ final class ChunkData {
             // La forme texte d'un tag trie ses clés : elle ne dépend pas de l'ordre d'écriture.
             there.add(entity.toString());
             Collections.sort(there);
+            data.blockEntityShapes.merge(entity.getString("id") + new TreeSet<>(entity.getAllKeys()), 1, Integer::sum);
         }
 
         data.addEntities(tag.getList("entities", Tag.TAG_COMPOUND));
+        data.addPostProcessing(tag.getList("PostProcessing", Tag.TAG_LIST));
+        CompoundTag masks = tag.getCompound("CarvingMasks");
+        for (String name : masks.getAllKeys()) {
+            data.carvingMasks.put(name, masks.getLongArray(name));
+        }
+        data.addTicks("bloc", tag.getList("block_ticks", Tag.TAG_COMPOUND));
+        data.addTicks("fluide", tag.getList("fluid_ticks", Tag.TAG_COMPOUND));
+        for (String key : tag.getAllKeys()) {
+            if (!CHUNK_KEYS.contains(key)) {
+                data.other.put(key, tag.get(key));
+            }
+        }
         return data;
+    }
+
+    private void countStates(String[] states) {
+        // Les valeurs d'une palette sont des chaînes uniques : des suites identiques se comptent d'un coup.
+        for (int from = 0, i = 1; i <= states.length; i++) {
+            if (i == states.length || states[i] != states[from]) {
+                stateCounts.merge(states[from], i - from, Integer::sum);
+                from = i;
+            }
+        }
+    }
+
+    private void addPostProcessing(ListTag sections) {
+        for (int section = 0; section < sections.size(); section++) {
+            ListTag positions = sections.getList(section);
+            for (int i = 0; i < positions.size(); i++) {
+                postProcessing.merge(section + " " + positions.getShort(i), 1, Integer::sum);
+            }
+        }
+    }
+
+    private void addTicks(String kind, ListTag list) {
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag tick = list.getCompound(i);
+            String key = kind + " " + tick.getString("i") + " " + tick.getInt("x") + " " + tick.getInt("y") + " "
+                    + tick.getInt("z") + " " + tick.getInt("p");
+            ticks.merge(key, 1, Integer::sum);
+            exactTicks.merge(key + " " + tick.getInt("t"), 1, Integer::sum);
+        }
+    }
+
+    private void addEntities(ListTag list) {
+        for (int i = 0; i < list.size(); i++) {
+            exactEntities.merge(list.getCompound(i).toString(), 1, Integer::sum);
+        }
+        addKinds(list);
     }
 
     /**
      * Une entité est reconnue à son type et au bloc qu'elle occupe : son identifiant unique et ses tirages sans
      * graine changent à chaque génération.
      */
-    private void addEntities(ListTag list) {
+    private void addKinds(ListTag list) {
         for (int i = 0; i < list.size(); i++) {
             CompoundTag entity = list.getCompound(i);
             ListTag position = entity.getList("Pos", Tag.TAG_DOUBLE);
             String key = entity.getString("id") + " " + Mth.floor(position.getDouble(0)) + " "
                     + Mth.floor(position.getDouble(1)) + " " + Mth.floor(position.getDouble(2));
             entities.merge(key, 1, Integer::sum);
-            addEntities(entity.getList("Passengers", Tag.TAG_COMPOUND));
+            addKinds(entity.getList("Passengers", Tag.TAG_COMPOUND));
         }
     }
 

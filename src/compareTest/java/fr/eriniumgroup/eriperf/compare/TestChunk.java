@@ -3,6 +3,7 @@ package fr.eriniumgroup.eriperf.compare;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.ShortTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.util.Mth;
 import net.minecraft.util.SimpleBitStorage;
@@ -34,6 +35,13 @@ final class TestChunk {
     final List<CompoundTag> blockEntities = new ArrayList<>();
     final List<CompoundTag> protoEntities = new ArrayList<>();
     final Map<Integer, byte[]> blockLight = new LinkedHashMap<>();
+    /** Section vers les positions à retraiter quand le chunk s'anime. */
+    final Map<Integer, List<Short>> postProcessing = new LinkedHashMap<>();
+    long[] carvingMask = new long[]{5};
+    final List<CompoundTag> blockTicks = new ArrayList<>();
+    final List<CompoundTag> fluidTicks = new ArrayList<>();
+    /** Clés de premier niveau en plus, comme en ajoutent Forge ou un autre mod. */
+    final CompoundTag extra = new CompoundTag();
 
     /** Deux sections : la moitié basse de la section 0 en pierre, le reste en air, biome plaines. */
     TestChunk(int x, int z) {
@@ -76,6 +84,17 @@ final class TestChunk {
         tag.putInt("y", y);
         tag.putInt("z", z);
         tag.putString("LootTable", item);
+        return tag;
+    }
+
+    static CompoundTag tick(String id, int x, int y, int z, int delay) {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("i", id);
+        tag.putInt("p", 0);
+        tag.putInt("t", delay);
+        tag.putInt("x", x);
+        tag.putInt("y", y);
+        tag.putInt("z", z);
         return tag;
     }
 
@@ -153,6 +172,28 @@ final class TestChunk {
         structures.put("starts", startsTag);
         structures.put("References", referencesTag);
         root.put("structures", structures);
+
+        ListTag marks = new ListTag();
+        for (int section = 0; section < 24; section++) {
+            ListTag positions = new ListTag();
+            for (short position : postProcessing.getOrDefault(section, List.of())) {
+                positions.add(ShortTag.valueOf(position));
+            }
+            marks.add(positions);
+        }
+        root.put("PostProcessing", marks);
+        ListTag blocksToTick = new ListTag();
+        blocksToTick.addAll(blockTicks);
+        root.put("block_ticks", blocksToTick);
+        ListTag fluidsToTick = new ListTag();
+        fluidsToTick.addAll(fluidTicks);
+        root.put("fluid_ticks", fluidsToTick);
+        if (status.equals("minecraft:carvers")) {
+            CompoundTag masks = new CompoundTag();
+            masks.putLongArray("AIR", carvingMask);
+            root.put("CarvingMasks", masks);
+        }
+        extra.getAllKeys().forEach(key -> root.put(key, extra.get(key).copy()));
         return root;
     }
 

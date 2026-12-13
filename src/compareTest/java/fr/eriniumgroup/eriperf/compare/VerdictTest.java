@@ -300,4 +300,136 @@ class VerdictTest {
                 OVERWORLD, TestWorld.AREA));
         assertThrows(IllegalArgumentException.class, () -> full(dir.resolve("nulle-part")));
     }
+
+    /** Ce que le jeu enregistre à côté des blocs et qu'un module d'écriture ou de fluides peut perdre. */
+    @Test
+    void lostChunkDataFailsBeforeDecoration() throws IOException {
+        references = List.of(carversWorld("ref", chunks -> {
+            chunks.get(0).postProcessing.put(3, List.of((short) 17, (short) 18));
+            chunks.get(0).blockTicks.add(TestChunk.tick("minecraft:sand", -16, 4, 0, 1));
+            chunks.get(0).fluidTicks.add(TestChunk.tick("minecraft:water", -16, 5, 0, 1));
+        }));
+        Consumer<List<TestChunk>> same = chunks -> {
+            chunks.get(0).postProcessing.put(3, List.of((short) 18, (short) 17));
+            chunks.get(0).blockTicks.add(TestChunk.tick("minecraft:sand", -16, 4, 0, -7));
+            chunks.get(0).fluidTicks.add(TestChunk.tick("minecraft:water", -16, 5, 0, 1));
+        };
+
+        Verdict kept = against(Snapshot.CARVERS, carversWorld("kept", same));
+        Verdict marks = against(Snapshot.CARVERS,
+                carversWorld("marks", same.andThen(c -> c.get(0).postProcessing.clear())));
+        Verdict masks = against(Snapshot.CARVERS,
+                carversWorld("masks", same.andThen(c -> c.get(0).carvingMask = new long[]{4})));
+        Verdict blockTicks = against(Snapshot.CARVERS,
+                carversWorld("ticks", same.andThen(c -> c.get(0).blockTicks.clear())));
+        Verdict fluidTicks = against(Snapshot.CARVERS,
+                carversWorld("fluids", same.andThen(c -> c.get(0).fluidTicks.clear())));
+
+        // L'ordre des positions et le délai restant dépendent du temps et de l'ordre d'arrivée.
+        assertTrue(kept.passed(), kept.report());
+        assertFalse(marks.result(Category.POST_PROCESSING).passed(), marks.report());
+        assertEquals(2, marks.result(Category.POST_PROCESSING).elements());
+        assertFalse(masks.result(Category.CARVING_MASKS).passed(), masks.report());
+        assertFalse(blockTicks.result(Category.TICKS).passed(), blockTicks.report());
+        assertFalse(fluidTicks.result(Category.TICKS).passed(), fluidTicks.report());
+    }
+
+    @Test
+    void unknownOrOtherChunkKeysMustMatch() throws IOException {
+        references = List.of(carversWorld("ref", chunks -> chunks.get(0).extra.putString("ForgeCaps", "a")));
+
+        Verdict same = against(Snapshot.CARVERS,
+                carversWorld("same", chunks -> chunks.get(0).extra.putString("ForgeCaps", "a")));
+        Verdict lost = against(Snapshot.CARVERS, carversWorld("lost", chunks -> {
+        }));
+        Verdict version = against(Snapshot.CARVERS, carversWorld("version", chunks -> {
+            chunks.get(0).extra.putString("ForgeCaps", "a");
+            chunks.get(0).extra.putInt("DataVersion", 1);
+        }));
+
+        assertTrue(same.passed(), same.report());
+        assertFalse(lost.result(Category.OTHER).passed(), lost.report());
+        assertFalse(version.result(Category.OTHER).passed(), version.report());
+    }
+
+    @Test
+    void ticksHaveTheirOwnNoiseOnAFinishedWorld() throws IOException {
+        Path one = world("t1", chunks -> chunks.get(0).fluidTicks.add(TestChunk.tick("minecraft:water", -16, 5, 0, 1)));
+
+        Verdict verdict = full(one);
+
+        assertFalse(verdict.result(Category.TICKS).passed(), verdict.report());
+    }
+
+    /**
+     * Un total de positions différentes ne distingue pas le bruit d'un défaut systématique : le recensement compare
+     * le nombre de blocs de chaque état.
+     */
+    @Test
+    void systematicReplacementFailsTheCensusWithinPositionalNoise() throws IOException {
+        references = List.of(
+                world("n1", chunks -> {
+                }),
+                world("n2", chunks -> fill(chunks.get(0), 3000, 1000, "minecraft:dirt")),
+                world("n3", chunks -> fill(chunks.get(0), 2000, 1000, "minecraft:dirt")));
+
+        Verdict verdict = full(world("swap", chunks -> fill(chunks.get(0), 0, 500, "minecraft:gravel")));
+
+        assertTrue(verdict.result(Category.BLOCKS).passed(), verdict.report());
+        assertFalse(verdict.result(Category.CENSUS).passed(), verdict.report());
+        assertFalse(verdict.passed());
+        assertTrue(verdict.report().contains("minecraft:gravel"), verdict.report());
+    }
+
+    @Test
+    void censusSeesBlockEntitiesThatLostTheirContent() throws IOException {
+        Consumer<List<TestChunk>> chests = chunks -> {
+            for (int i = 0; i < 20; i++) {
+                chunks.get(0).blockEntities.add(TestChunk.blockEntity(-16 + i % 16, 4 + i / 16, 0, "a"));
+            }
+        };
+        references = List.of(world("b1", chests),
+                world("b2", chests.andThen(c -> c.get(0).blockEntities.subList(0, 20).clear())),
+                world("b3", chests));
+        Path candidate = world("emptied", chests.andThen(
+                c -> c.get(0).blockEntities.forEach(chest -> chest.remove("LootTable"))));
+
+        Verdict verdict = full(candidate);
+
+        assertTrue(verdict.result(Category.BLOCK_ENTITIES).passed(), verdict.report());
+        assertFalse(verdict.result(Category.CENSUS).passed(), verdict.report());
+    }
+
+    @Test
+    void exactComparisonAcceptsNoDifferenceAtAll() throws IOException {
+        byte[] lit = new byte[2048];
+        Arrays.fill(lit, (byte) 0xFF);
+        Consumer<List<TestChunk>> base = chunks -> chunks.get(0).fluidTicks.add(
+                TestChunk.tick("minecraft:water", -16, 5, 0, 5));
+        references = List.of(world("ref", base));
+        TestWorld entities = TestWorld.standard(dir.resolve("e1"), base);
+        entities.putEntities(0, 0, List.of(TestChunk.entity("minecraft:pig", 1, 70, 1, 1)));
+        TestWorld other = TestWorld.standard(dir.resolve("e2"), base);
+        other.putEntities(0, 0, List.of(TestChunk.entity("minecraft:pig", 1, 70, 1, 2)));
+
+        Verdict same = against(Snapshot.EXACT, world("same", base));
+        Verdict light = against(Snapshot.EXACT, world("light", base.andThen(c -> c.get(0).blockLight.put(0, lit))));
+        Verdict delay = against(Snapshot.EXACT, world("delay", chunks -> chunks.get(0).fluidTicks.add(
+                TestChunk.tick("minecraft:water", -16, 5, 0, 6))));
+        // Même type au même bloc, identifiant différent : un monde relu doit le garder.
+        Verdict uuid = Verdict.judge(Snapshot.EXACT, List.of(entities.root), other.root, OVERWORLD, TestWorld.AREA);
+
+        assertTrue(same.passed(), same.report());
+        assertFalse(light.result(Category.LIGHT).passed(), light.report());
+        assertFalse(delay.result(Category.TICKS).passed(), delay.report());
+        assertFalse(uuid.result(Category.ENTITIES).passed(), uuid.report());
+    }
+
+    private Verdict against(Snapshot snapshot, Path candidate) throws IOException {
+        return Verdict.judge(snapshot, references, candidate, OVERWORLD, TestWorld.AREA);
+    }
+
+    private static void fill(TestChunk chunk, int from, int count, String state) {
+        Arrays.fill(chunk.blocks.get(0), from % 4096, from % 4096 + count, state);
+    }
 }

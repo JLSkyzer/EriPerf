@@ -54,9 +54,26 @@ Conséquences sur la comparaison :
 
 - Avant les décorations, elle reste exacte au bloc près : une valeur qu'aucune référence n'a produite échoue. Le
   Nether demande plusieurs références (avec 3, chacun des 4 mondes essayés passe contre les 3 autres).
-- Sur le monde terminé, la tolérance est le bruit mesuré entre références : un défaut peu étendu passe inaperçu
-  (sur la graine 2, la marge entre la tolérance et l'écart ordinaire du candidat est d'environ **150 000 blocs** dans
-  l'Overworld et **200 000** dans le Nether). La comparaison avant décorations est la vraie garantie pour le terrain.
+- Sur le monde terminé, la tolérance position par position est le bruit mesuré entre références : un défaut
+  dispersé passe inaperçu (sur la graine 2, la marge entre la tolérance et l'écart ordinaire du candidat est d'environ
+  **150 000 blocs** dans l'Overworld et **200 000** dans le Nether). La comparaison avant décorations est la vraie
+  garantie pour le terrain.
+- Un défaut **systématique** est attrapé par le recensement, qui compte les blocs de chaque état et les blocs-entités
+  de chaque forme : le compte du candidat doit rester dans l'intervalle des références, à une marge près (pour un
+  état : `max(128, 3 × étendue, 14 × √compte)`). Vérifié : le minerai de diamant changé en émeraude échoue, alors que
+  la comparaison position par position l'acceptait. Aucun faux échec sur les mondes du jeu seul relevés ici ; la
+  marge est réglée sur ces mêmes mondes (deux graines, une zone).
+- Toutes les données d'un chunk sont comparées, sauf `LastUpdate` et `InhabitedTime` : post-traitements, masques de
+  grottes et ticks programmés (sans leur délai restant), et toute clé inconnue, strictement égale.
+- Un monde enregistré puis relu se compare avec `--snapshot EXACT` à une seule référence : tout est strict, lumière,
+  entités entières et délais des ticks compris. Essayé sur une copie ; pas encore sur un monde relu puis réécrit par
+  le jeu.
+
+**Condition d'emploi sur le monde terminé** : les références doivent comprendre un monde généré avec la même sorte
+d'ordre de demande que le candidat (l'ordre par défaut, ou un ordre mélangé). En retirant tour à tour chaque monde
+des quatre du jeu seul, le monde à l'ordre par défaut échoue contre trois ordres mélangés (jusqu'à 10 % au-dessus de
+la tolérance en blocs) ; les mondes à ordre mélangé passent, sauf un cas dans le Nether, sur une cellule de biome à
+égalité que les trois autres n'avaient pas. Ces échecs sont à tort ; la tolérance n'est pas élargie pour autant.
 
 - Demander les chunks **dans le même ordre** ne suffit pas : deux générations identiques de l'Overworld diffèrent
   encore de 630 772 blocs (3 041 chunks). Aucune comparaison stricte du monde terminé n'est donc possible en

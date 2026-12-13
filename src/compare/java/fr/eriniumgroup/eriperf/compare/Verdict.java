@@ -22,10 +22,15 @@ import java.util.Set;
  * des références (le jeu seul tranche parfois autrement entre deux biomes à égalité) ; le reste doit être égal à
  * chaque référence.
  * <p>
- * Instantané {@code CARVERS} (avant les décorations) : tout est strict. Instantané
- * {@code FULL} : biomes et structures stricts ; pour les blocs, les cartes de hauteur et les blocs-entités, le
- * candidat ne doit pas s'écarter de la référence la plus proche plus que les références ne s'écartent entre elles,
- * catégorie par catégorie, sur toute la zone.
+ * Instantané {@code CARVERS} (avant les décorations) : tout est strict, sauf entités et lumière, rapportées.
+ * <p>
+ * Instantané {@code FULL} : biomes, structures et données diverses stricts ; pour les blocs, les cartes de hauteur,
+ * les blocs-entités, les post-traitements et les ticks, le candidat ne doit pas s'écarter de la référence la plus
+ * proche plus que les références ne s'écartent entre elles, catégorie par catégorie, sur toute la zone ; et le
+ * {@linkplain Census recensement} des états de blocs doit rester dans la marge des références.
+ * <p>
+ * Instantané {@code EXACT} : un monde enregistré puis relu et réécrit. Tout est strict, lumière, entités entières et
+ * délais des ticks compris, contre chaque référence, position par position.
  */
 public final class Verdict {
     /** Nombre de problèmes détaillés dans le compte rendu. */
@@ -33,7 +38,8 @@ public final class Verdict {
 
     public enum Snapshot {
         FULL("minecraft:full", 3),
-        CARVERS("minecraft:carvers", 1);
+        CARVERS("minecraft:carvers", 1),
+        EXACT("minecraft:full", 1);
 
         final String status;
         final int minimumReferences;
@@ -49,6 +55,8 @@ public final class Verdict {
         STRICT,
         /** Écart à la référence la plus proche borné par le plus grand écart entre références. */
         WITHIN_NOISE,
+        /** Nombre de blocs de chaque état dans la marge des références. */
+        CENSUS,
         /** Rapporté, sans effet sur le verdict. */
         REPORT_ONLY
     }
@@ -74,12 +82,20 @@ public final class Verdict {
         this.problems = problems;
     }
 
+    /** La règle d'une catégorie, ou {@code null} si elle ne s'applique pas à cet instantané. */
     static Rule rule(Snapshot snapshot, Category category) {
+        if (category == Category.CENSUS) {
+            return snapshot == Snapshot.FULL ? Rule.CENSUS : null;
+        }
+        if (snapshot == Snapshot.EXACT) {
+            return Rule.STRICT;
+        }
         return switch (category) {
-            case BIOMES, STRUCTURE_STARTS, REFERENCES -> Rule.STRICT;
-            case BLOCKS, BLOCK_ENTITIES, HEIGHTMAPS ->
+            case BIOMES, STRUCTURE_STARTS, REFERENCES, OTHER -> Rule.STRICT;
+            case BLOCKS, BLOCK_ENTITIES, HEIGHTMAPS, POST_PROCESSING, CARVING_MASKS, TICKS ->
                     snapshot == Snapshot.CARVERS ? Rule.STRICT : Rule.WITHIN_NOISE;
             case ENTITIES, LIGHT -> Rule.REPORT_ONLY;
+            case CENSUS -> throw new IllegalStateException();
         };
     }
 
@@ -111,12 +127,16 @@ public final class Verdict {
 
         List<WorldDiff> againstReferences = new ArrayList<>();
         List<WorldDiff> betweenReferences = new ArrayList<>();
+        boolean decorated = snapshot == Snapshot.FULL;
+        boolean exact = snapshot == Snapshot.EXACT;
         for (int i = 0; i < references.size(); i++) {
-            againstReferences.add(new WorldDiff(snapshot != Snapshot.CARVERS));
+            againstReferences.add(new WorldDiff(decorated, exact));
             for (int j = i + 1; j < references.size(); j++) {
-                betweenReferences.add(new WorldDiff(snapshot != Snapshot.CARVERS));
+                betweenReferences.add(new WorldDiff(decorated, exact));
             }
         }
+        List<Census> censuses = new ArrayList<>();
+        sources.forEach(source -> censuses.add(new Census()));
 
         WorldDiff unseen = new WorldDiff();
         List<String> problems = new ArrayList<>();
@@ -139,6 +159,9 @@ public final class Verdict {
                     continue;
                 }
                 unseen.addUnseen(chunk, loaded.get(0), loaded.subList(1, loaded.size()));
+                for (int i = 0; decorated && i < loaded.size(); i++) {
+                    censuses.get(i).add(loaded.get(i));
+                }
                 int pair = 0;
                 for (int i = 1; i < loaded.size(); i++) {
                     againstReferences.get(i - 1).add(chunk, loaded.get(0), loaded.get(i));
@@ -152,8 +175,17 @@ public final class Verdict {
         Map<Category, Result> results = new EnumMap<>(Category.class);
         for (Category category : Category.values()) {
             Rule rule = rule(snapshot, category);
-            boolean perPosition = category == Category.BLOCKS || category == Category.BIOMES
-                    || category == Category.HEIGHTMAPS;
+            if (rule == null) {
+                continue;
+            }
+            if (rule == Rule.CENSUS) {
+                List<String> outside = Census.outside(censuses.get(0), censuses.subList(1, censuses.size()));
+                results.put(category, new Result(rule, 0, outside.size(), 0, outside.isEmpty(),
+                        outside.stream().limit(WorldDiff.EXAMPLES).toList(), false));
+                continue;
+            }
+            boolean perPosition = !exact && (category == Category.BLOCKS || category == Category.BIOMES
+                    || category == Category.HEIGHTMAPS);
             results.put(category, result(rule, category,
                     rule == Rule.STRICT && perPosition ? List.of(unseen) : againstReferences, betweenReferences));
         }
@@ -198,12 +230,19 @@ public final class Verdict {
 
     public String report() {
         StringBuilder text = new StringBuilder(header).append('\n');
-        for (Category category : Category.values()) {
+        for (Category category : results.keySet()) {
             Result result = results.get(category);
+            if (result.rule() == Rule.CENSUS) {
+                text.append("  ").append(category.label).append(" : ").append(result.elements()).append(' ')
+                        .append(category.unit).append(" : ").append(result.passed() ? "OK" : "ÉCHEC").append('\n');
+                result.examples().forEach(example -> text.append("    ").append(example).append('\n'));
+                continue;
+            }
             text.append("  ").append(category.label).append(" : ")
                     .append(result.chunks()).append(" chunk(s), ")
                     .append(result.elements()).append(' ').append(category.unit).append(" ; ");
             switch (result.rule()) {
+                case CENSUS -> throw new IllegalStateException();
                 case STRICT -> text.append("strict : ").append(result.passed() ? "OK" : "ÉCHEC");
                 case WITHIN_NOISE -> text.append("toléré ").append(result.tolerated())
                         .append(" (bruit entre références) : ").append(result.passed() ? "OK" : "ÉCHEC");

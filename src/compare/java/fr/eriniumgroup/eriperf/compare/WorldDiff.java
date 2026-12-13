@@ -37,7 +37,12 @@ public final class WorldDiff {
         REFERENCES("références de structures", "référence(s)"),
         BLOCK_ENTITIES("blocs-entités", "bloc(s)-entité(s)"),
         ENTITIES("entités", "entité(s)"),
-        LIGHT("lumière", "valeur(s)");
+        LIGHT("lumière", "valeur(s)"),
+        POST_PROCESSING("post-traitements", "position(s)"),
+        CARVING_MASKS("masques de grottes", "bit(s)"),
+        TICKS("ticks programmés", "tick(s)"),
+        OTHER("autres données", "clé(s)"),
+        CENSUS("recensement", "état(s) hors marge");
 
         final String label;
         final String unit;
@@ -53,13 +58,16 @@ public final class WorldDiff {
     private final List<String> problems = new ArrayList<>();
     /** Les mondes comparés sont passés par la décoration. */
     private final boolean decorated;
+    /** Un monde relu doit tout garder : entités entières et délais des ticks compris. */
+    private final boolean exact;
 
     WorldDiff() {
-        this(false);
+        this(false, false);
     }
 
-    WorldDiff(boolean decorated) {
+    WorldDiff(boolean decorated, boolean exact) {
         this.decorated = decorated;
+        this.exact = exact;
         for (Category category : Category.values()) {
             chunks.put(category, new LinkedHashSet<>());
             elements.put(category, 0L);
@@ -111,8 +119,27 @@ public final class WorldDiff {
                 : differingKeys(a.starts, b.starts));
         count(Category.REFERENCES, chunk, references(a.references, b.references));
         count(Category.BLOCK_ENTITIES, chunk, differingKeys(a.blockEntities, b.blockEntities));
-        count(Category.ENTITIES, chunk, multiset(a.entities, b.entities));
+        count(Category.ENTITIES, chunk, exact
+                ? multiset(a.exactEntities, b.exactEntities)
+                : multiset(a.entities, b.entities));
         count(Category.LIGHT, chunk, light(a.light, b.light));
+        count(Category.POST_PROCESSING, chunk, multiset(a.postProcessing, b.postProcessing));
+        count(Category.CARVING_MASKS, chunk, bits(a.carvingMasks, b.carvingMasks));
+        count(Category.TICKS, chunk, exact ? multiset(a.exactTicks, b.exactTicks) : multiset(a.ticks, b.ticks));
+        count(Category.OTHER, chunk, differingKeys(a.other, b.other));
+    }
+
+    /** Bits qui diffèrent ; un masque absent vaut un masque vide. */
+    private static long bits(Map<String, long[]> a, Map<String, long[]> b) {
+        long total = 0;
+        for (String name : union(a, b)) {
+            long[] first = a.getOrDefault(name, new long[0]);
+            long[] second = b.getOrDefault(name, new long[0]);
+            for (int i = 0; i < Math.max(first.length, second.length); i++) {
+                total += Long.bitCount((i < first.length ? first[i] : 0) ^ (i < second.length ? second[i] : 0));
+            }
+        }
+        return total;
     }
 
     /**

@@ -12,9 +12,9 @@ import java.util.Map;
 
 /** Ligne de commande. Code de sortie : 0 conforme, 1 échec, 2 mauvaise utilisation. */
 public final class Main {
-    private static final String USAGE = "Usage : --snapshot FULL|CARVERS --dimension minecraft:overworld "
+    private static final String USAGE = "Usage : --snapshot FULL|CARVERS|EXACT --dimension minecraft:overworld "
             + "--area x0,z0,x1,z1 --ref <monde> [--ref <monde>...] --candidate <monde>\n"
-            + "  --area : coordonnées de chunks, bornes incluses. FULL demande au moins 3 --ref.";
+            + "  --area : coordonnées de chunks, bornes incluses. FULL demande au moins 3 --ref ; EXACT compare un monde relu à l'original.";
     private static final List<String> SINGLE_OPTIONS = List.of("--snapshot", "--dimension", "--area", "--candidate");
 
     private Main() {
