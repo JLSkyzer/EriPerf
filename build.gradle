@@ -40,7 +40,31 @@ minecraft {
             workingDirectory project.file('run/server')
             args '--nogui'
         }
+        // Mesure : lancé par tools/bench.ps1, réglé par variables d'environnement. Jamais livré.
+        benchServer {
+            workingDirectory project.file(System.getenv('BENCH_DIR') ?: 'run/bench')
+            args '--nogui'
+            jvmArgs "-Xms${System.getenv('BENCH_XMX') ?: '4G'}", "-Xmx${System.getenv('BENCH_XMX') ?: '4G'}"
+            [mode: 'gen', tag: 'gen', window: '800', snapshot: 'FULL', order: '', dimension: 'overworld', id: 'manuel'].each { key, fallback ->
+                property "bench.${key}", System.getenv("BENCH_${key.toUpperCase()}") ?: fallback
+            }
+            // Fils de fond de Minecraft, seulement si demandé.
+            if (System.getenv('BENCH_THREADS')) {
+                property 'max.bg.threads', System.getenv('BENCH_THREADS')
+            }
+            mods {
+                eriperfbench { source sourceSets.bench }
+            }
+        }
     }
+}
+
+// ForgeGradle n'attache son modèle « server » qu'à la configuration de ce nom, et fusionne les
+// configurations par ordre alphabétique : « parent runs.server » dans benchServer arriverait avant le
+// modèle (pas de classe principale). On fusionne donc le même modèle dans benchServer, avant que la
+// tâche runBenchServer soit créée.
+gradle.projectsEvaluated {
+    minecraft.runs.server.parents.each { minecraft.runs.benchServer.merge(it, false) }
 }
 
 mixin {
