@@ -425,6 +425,44 @@ class VerdictTest {
         assertFalse(uuid.result(Category.ENTITIES).passed(), uuid.report());
     }
 
+    /**
+     * Les biomes sont fixés avant les décorations : un monde du jeu seul arrêté avant elles dit aussi quels biomes le
+     * jeu peut produire, et rien d'autre.
+     */
+    @Test
+    void biomeReferenceWidensBiomesOnly() throws IOException {
+        List<Path> extra = List.of(carversWorld("extra",
+                chunks -> chunks.get(0).biome(0, "minecraft:desert").block(0, "minecraft:gravel")));
+
+        Verdict seen = withBiomes(extra, world("c1", chunks -> chunks.get(0).biome(0, "minecraft:desert")));
+        Verdict unseen = withBiomes(extra, world("c2", chunks -> chunks.get(0).biome(0, "minecraft:jungle")));
+        references = List.of(carversWorld("k", chunks -> {
+        }));
+        Verdict blocks = Verdict.judge(Snapshot.CARVERS, references,
+                extra, carversWorld("c3", chunks -> chunks.get(0).block(0, "minecraft:gravel")), OVERWORLD,
+                TestWorld.AREA);
+
+        assertTrue(seen.passed(), seen.report());
+        assertFalse(unseen.result(Category.BIOMES).passed(), unseen.report());
+        assertFalse(blocks.result(Category.BLOCKS).passed(), blocks.report());
+    }
+
+    @Test
+    void biomeReferenceCannotBeTheCandidateNorExcuseAReloadedWorld() throws IOException {
+        Path candidate = world("c", chunks -> {
+        });
+        Path other = carversWorld("o", chunks -> {
+        });
+
+        assertThrows(IllegalArgumentException.class, () -> withBiomes(List.of(candidate), candidate));
+        assertThrows(IllegalArgumentException.class, () -> Verdict.judge(Snapshot.EXACT, references,
+                List.of(other), candidate, OVERWORLD, TestWorld.AREA));
+    }
+
+    private Verdict withBiomes(List<Path> biomeReferences, Path candidate) throws IOException {
+        return Verdict.judge(Snapshot.FULL, references, biomeReferences, candidate, OVERWORLD, TestWorld.AREA);
+    }
+
     private Verdict against(Snapshot snapshot, Path candidate) throws IOException {
         return Verdict.judge(snapshot, references, candidate, OVERWORLD, TestWorld.AREA);
     }

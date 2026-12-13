@@ -49,6 +49,10 @@ minecraft {
                 [mode: 'gen', tag: 'gen', window: '800', snapshot: 'FULL', order: '', dimension: 'overworld', id: 'manuel'].each { key, fallback ->
                     property "bench.${key}", System.getenv("BENCH_${key.toUpperCase()}") ?: fallback
                 }
+                // Monde de référence : le jeu seul, mod désactivé (tools/check-world.ps1).
+                if (System.getenv('BENCH_WITHOUT_MOD') == 'true') {
+                    property 'eriperf.disabled', 'true'
+                }
                 // Fils de fond de Minecraft, seulement si demandé.
                 if (System.getenv('BENCH_THREADS')) {
                     property 'max.bg.threads', System.getenv('BENCH_THREADS')

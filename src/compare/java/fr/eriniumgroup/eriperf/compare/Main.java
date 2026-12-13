@@ -13,8 +13,9 @@ import java.util.Map;
 /** Ligne de commande. Code de sortie : 0 conforme, 1 échec, 2 mauvaise utilisation. */
 public final class Main {
     private static final String USAGE = "Usage : --snapshot FULL|CARVERS|EXACT --dimension minecraft:overworld "
-            + "--area x0,z0,x1,z1 --ref <monde> [--ref <monde>...] --candidate <monde>\n"
-            + "  --area : coordonnées de chunks, bornes incluses. FULL demande au moins 3 --ref ; EXACT compare un monde relu à l'original.";
+            + "--area x0,z0,x1,z1 --ref <monde> [--ref <monde>...] [--biome-ref <monde>...] --candidate <monde>\n"
+            + "  --area : coordonnées de chunks, bornes incluses. FULL demande au moins 3 --ref ; EXACT compare un monde relu à l'original.\n"
+            + "  --biome-ref : autre monde du jeu seul, à n'importe quel état, dont seuls les biomes comptent.";
     private static final List<String> SINGLE_OPTIONS = List.of("--snapshot", "--dimension", "--area", "--candidate");
 
     private Main() {
@@ -28,9 +29,10 @@ public final class Main {
         try {
             Map<String, String> options = new HashMap<>();
             List<Path> references = new ArrayList<>();
+            List<Path> biomeReferences = new ArrayList<>();
             for (int i = 0; i < args.length; i += 2) {
                 String name = args[i];
-                if (!name.equals("--ref") && !SINGLE_OPTIONS.contains(name)) {
+                if (!name.equals("--ref") && !name.equals("--biome-ref") && !SINGLE_OPTIONS.contains(name)) {
                     throw new IllegalArgumentException("option inconnue : " + name);
                 }
                 if (i + 1 == args.length) {
@@ -38,6 +40,8 @@ public final class Main {
                 }
                 if (name.equals("--ref")) {
                     references.add(Path.of(args[i + 1]));
+                } else if (name.equals("--biome-ref")) {
+                    biomeReferences.add(Path.of(args[i + 1]));
                 } else if (options.put(name, args[i + 1]) != null) {
                     throw new IllegalArgumentException("option répétée : " + name);
                 }
@@ -53,7 +57,7 @@ public final class Main {
             }
 
             Verdict verdict = Verdict.judge(Verdict.Snapshot.valueOf(options.get("--snapshot")), references,
-                    Path.of(options.get("--candidate")), dimension, Area.parse(options.get("--area")));
+                    biomeReferences, Path.of(options.get("--candidate")), dimension, Area.parse(options.get("--area")));
             out.print(verdict.report());
             return verdict.passed() ? 0 : 1;
         } catch (IllegalArgumentException e) {

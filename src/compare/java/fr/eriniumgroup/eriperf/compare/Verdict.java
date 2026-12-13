@@ -105,13 +105,27 @@ public final class Verdict {
      */
     public static Verdict judge(Snapshot snapshot, List<Path> references, Path candidate, ResourceLocation dimension,
                                 Area area) throws IOException {
+        return judge(snapshot, references, List.of(), candidate, dimension, area);
+    }
+
+    /**
+     * @param biomeReferences autres mondes du jeu seul, à n'importe quel état, dont seuls les biomes comptent
+     */
+    public static Verdict judge(Snapshot snapshot, List<Path> references, List<Path> biomeReferences, Path candidate,
+                                ResourceLocation dimension, Area area) throws IOException {
         if (references.size() < snapshot.minimumReferences) {
             throw new IllegalArgumentException("l'instantané " + snapshot + " demande au moins "
                     + snapshot.minimumReferences + " référence(s), " + references.size() + " donnée(s)");
         }
+        boolean exact = snapshot == Snapshot.EXACT;
+        // Un monde relu doit garder ses propres biomes, pas ceux qu'un autre lancement aurait pu choisir.
+        if (exact && !biomeReferences.isEmpty()) {
+            throw new IllegalArgumentException("l'instantané EXACT ne prend pas de référence de biomes");
+        }
         List<Path> worlds = new ArrayList<>();
         worlds.add(candidate);
         worlds.addAll(references);
+        worlds.addAll(biomeReferences);
         List<ChunkData.Source> sources = new ArrayList<>();
         for (Path world : worlds) {
             sources.add(new ChunkData.Source(world, dimension));
@@ -128,7 +142,6 @@ public final class Verdict {
         List<WorldDiff> againstReferences = new ArrayList<>();
         List<WorldDiff> betweenReferences = new ArrayList<>();
         boolean decorated = snapshot == Snapshot.FULL;
-        boolean exact = snapshot == Snapshot.EXACT;
         for (int i = 0; i < references.size(); i++) {
             againstReferences.add(new WorldDiff(decorated, exact));
             for (int j = i + 1; j < references.size(); j++) {
@@ -136,7 +149,9 @@ public final class Verdict {
             }
         }
         List<Census> censuses = new ArrayList<>();
-        sources.forEach(source -> censuses.add(new Census()));
+        for (int i = 0; i <= references.size(); i++) {
+            censuses.add(new Census());
+        }
 
         WorldDiff unseen = new WorldDiff();
         List<String> problems = new ArrayList<>();
@@ -145,9 +160,18 @@ public final class Verdict {
                 String chunk = WorldDiff.label(x, z);
                 int before = problems.size();
                 List<ChunkData> loaded = new ArrayList<>();
+                List<ChunkData> biomesOnly = new ArrayList<>();
                 for (int i = 0; i < sources.size(); i++) {
-                    String world = i == 0 ? "candidat" : "monde de référence " + i;
+                    boolean extra = i > references.size();
+                    String world = i == 0 ? "candidat" : extra ? "monde de biomes " + (i - references.size())
+                            : "monde de référence " + i;
                     ChunkData data = WorldDiff.load(sources.get(i), x, z, world, problems);
+                    if (extra) {
+                        if (data != null) {
+                            biomesOnly.add(data);
+                        }
+                        continue;
+                    }
                     if (data != null && !data.status.equals(snapshot.status)) {
                         problems.add("chunk " + chunk + " à l'état " + data.status + " au lieu de " + snapshot.status
                                 + " dans le " + world);
@@ -158,7 +182,7 @@ public final class Verdict {
                 if (problems.size() != before) {
                     continue;
                 }
-                unseen.addUnseen(chunk, loaded.get(0), loaded.subList(1, loaded.size()));
+                unseen.addUnseen(chunk, loaded.get(0), loaded.subList(1, loaded.size()), biomesOnly);
                 for (int i = 0; decorated && i < loaded.size(); i++) {
                     censuses.get(i).add(loaded.get(i));
                 }

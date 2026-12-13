@@ -2,6 +2,7 @@
   "required": true,
   "minVersion": "0.8.5",
   "package": "fr.eriniumgroup.eriperf.mixin",
+  "plugin": "fr.eriniumgroup.eriperf.MixinPlugin",
   "compatibilityLevel": "JAVA_16",
   "refmap": "eriperf.refmap.json",
   "mixins": ["MixinMinecraftServer"],

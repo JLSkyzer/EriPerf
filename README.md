@@ -27,6 +27,19 @@ Après un clone, activer le contrôle des fichiers avant commit :
 git config core.hooksPath tools/hooks
 ```
 
+## Vérifier que le monde ne change pas
+
+```
+tools/check-world.ps1 -Dimensions overworld,the_nether,the_end
+```
+
+La commande génère des mondes sans le mod (références, gardées pour les fois suivantes) et un monde avec, puis les
+compare. Code de sortie 1 si le monde diffère. Elle lance le jeu en serveur dédié : la première fois, les trois dimensions
+ont pris 1 h 32 sur un processeur de portable à 8 cœurs, à 4 Go ; ensuite seuls les mondes avec le mod sont regénérés.
+Il faut avoir accepté l'EULA de Minecraft dans `run/bench/eula.txt`.
+
+Le mod se désactive entièrement avec `-Deriperf.disabled=true` au lancement de Java.
+
 ## Licences
 
 MIT (`LICENSE`). Le travail repris de C2ME est sous MIT, Copyright (c) 2021-2024

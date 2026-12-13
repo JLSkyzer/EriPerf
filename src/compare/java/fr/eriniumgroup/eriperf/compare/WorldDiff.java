@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /** Différences entre deux mondes, par catégorie, sur un rectangle de chunks. */
 public final class WorldDiff {
@@ -113,7 +114,7 @@ public final class WorldDiff {
     }
 
     void add(String chunk, ChunkData a, ChunkData b) {
-        addUnseen(chunk, a, List.of(b));
+        addUnseen(chunk, a, List.of(b), List.of());
         count(Category.STRUCTURE_STARTS, chunk, decorated
                 ? differingKeys(withoutDecorationState(a.starts), withoutDecorationState(b.starts))
                 : differingKeys(a.starts, b.starts));
@@ -144,13 +145,13 @@ public final class WorldDiff {
 
     /**
      * Blocs, biomes et cartes de hauteur : compte les positions dont la valeur de {@code candidate} n'est celle
-     * d'aucune référence.
+     * d'aucune référence. Les mondes {@code biomesOnly} n'ajoutent que leurs biomes aux valeurs acceptées.
      */
-    void addUnseen(String chunk, ChunkData candidate, List<ChunkData> references) {
+    void addUnseen(String chunk, ChunkData candidate, List<ChunkData> references, List<ChunkData> biomesOnly) {
         count(Category.BLOCKS, chunk,
                 sections(candidate.blocks, references.stream().map(data -> data.blocks).toList(), 4096));
-        count(Category.BIOMES, chunk,
-                sections(candidate.biomes, references.stream().map(data -> data.biomes).toList(), 64));
+        count(Category.BIOMES, chunk, sections(candidate.biomes,
+                Stream.concat(references.stream(), biomesOnly.stream()).map(data -> data.biomes).toList(), 64));
         count(Category.HEIGHTMAPS, chunk,
                 heights(candidate.heightmaps, references.stream().map(data -> data.heightmaps).toList()));
     }

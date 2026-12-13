@@ -127,6 +127,20 @@ Même rectangle, mêmes outils : 4 mondes terminés et 4 avant décorations, pou
 
 Limites : deux graines, une seule zone, sans zone choisie pour ses structures.
 
+## Vérification en une commande (13/12/2026)
+
+`tools/check-world.ps1` enchaîne les étapes ci-dessus. Essayée sur la seconde machine, sur les trois dimensions, avant
+les décorations et sur monde terminé, avec le mod (qui ne change encore rien) contre trois références sans lui.
+
+- Cinq cas sur six conformes au premier passage. Le sixième (Nether terminé) a **échoué à tort** sur une seule cellule
+  de biome : à cet endroit deux biomes sont à égalité (`nether_wastes` ou `crimson_forest` selon le lancement), et les
+  trois références étaient tombées sur le même.
+- Les biomes étant fixés avant les décorations, les références de l'autre instantané comptent maintenant aussi, **pour
+  les biomes seulement** (option `--biome-ref`). Le même monde passe. Le risque d'un échec à tort de cette sorte
+  baisse, il ne disparaît pas.
+- Trois mondes abîmés exprès sont refusés : eau changée en pierre (avant décorations), minerai de diamant changé en
+  émeraude (monde terminé, vu par le recensement), biome du Nether changé.
+
 ## Pas encore mesuré
 
 Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures.
