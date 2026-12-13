@@ -54,17 +54,19 @@ Conséquences sur la comparaison :
 
 - Avant les décorations, elle reste exacte au bloc près : une valeur qu'aucune référence n'a produite échoue. Le
   Nether demande plusieurs références (avec 3, chacun des 4 mondes essayés passe contre les 3 autres).
-- Sur le monde terminé, la tolérance est le bruit mesuré entre références : une erreur de **moins d'environ
-  100 000 blocs** peut passer dans l'Overworld et le Nether. La comparaison avant décorations est la vraie garantie
-  pour le terrain.
+- Sur le monde terminé, la tolérance est le bruit mesuré entre références : un défaut peu étendu passe inaperçu
+  (sur la graine 2, la marge entre la tolérance et l'écart ordinaire du candidat est d'environ **150 000 blocs** dans
+  l'Overworld et **200 000** dans le Nether). La comparaison avant décorations est la vraie garantie pour le terrain.
 
-- Demander les chunks **dans le même ordre** ne suffit pas : deux générations identiques de l'Overworld diffèrent
-  encore de 630 772 blocs (3 041 chunks). Aucune comparaison stricte du monde terminé n'est donc possible en
-  régénérant. Pour les optimisations de lecture et d'écriture, relire un monde enregistré reste comparable au bloc
-  près (rien n'est régénéré).
+### Deuxième graine (2718281828)
 
-Limites : une seule graine, une seule zone, sans zone choisie pour ses structures.
+Même rectangle, mêmes outils : 4 mondes terminés et 4 avant décorations, pour l'Overworld et le Nether.
+
+| Dimension | Avant les décorations (chacun contre les 3 autres) | Monde terminé (1 contre 3 références) |
+|---|---|---|
+| Overworld | les 4 identiques | conforme : 1 295 017 blocs différents, 1 448 348 tolérés ; biomes et structures égaux |
+| Nether | les 4 conformes (des cellules de biome diffèrent entre références) | conforme : 2 563 393 blocs différents, 2 767 342 tolérés |
 
 ## Pas encore mesuré
 
-Solo (client et serveur intégré) ; variation sur d'autres graines et sur des zones à structures.
+Solo (client et serveur intégré) ; variation sur des zones choisies pour leurs structures.
