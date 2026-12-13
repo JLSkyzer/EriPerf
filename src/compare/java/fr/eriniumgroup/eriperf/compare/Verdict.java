@@ -108,9 +108,9 @@ public final class Verdict {
         List<WorldDiff> againstReferences = new ArrayList<>();
         List<WorldDiff> betweenReferences = new ArrayList<>();
         for (int i = 0; i < references.size(); i++) {
-            againstReferences.add(new WorldDiff());
+            againstReferences.add(new WorldDiff(snapshot != Snapshot.CARVERS));
             for (int j = i + 1; j < references.size(); j++) {
-                betweenReferences.add(new WorldDiff());
+                betweenReferences.add(new WorldDiff(snapshot != Snapshot.CARVERS));
             }
         }
 

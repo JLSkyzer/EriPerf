@@ -1,5 +1,8 @@
 package fr.eriniumgroup.eriperf.compare;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 
 import java.io.IOException;
@@ -7,6 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -18,6 +22,12 @@ import java.util.Set;
 public final class WorldDiff {
     /** Nombre de coordonnées citées par catégorie. */
     static final int EXAMPLES = 5;
+    /**
+     * Drapeaux qu'un morceau de structure écrit pendant la décoration : leur valeur sur disque dépend de l'ordre de
+     * génération, le jeu seul varie. N'ajouter que des drapeaux relevés en comparant le jeu à lui-même.
+     * {@code hps} : spawner d'un couloir de puits de mine déjà posé.
+     */
+    private static final Set<String> DECORATION_STATE = Set.of("hps");
 
     public enum Category {
         BLOCKS("blocs", "bloc(s)"),
@@ -41,8 +51,15 @@ public final class WorldDiff {
     private final Map<Category, Set<String>> chunks = new EnumMap<>(Category.class);
     private final Map<Category, Long> elements = new EnumMap<>(Category.class);
     private final List<String> problems = new ArrayList<>();
+    /** Les mondes comparés sont passés par la décoration. */
+    private final boolean decorated;
 
     WorldDiff() {
+        this(false);
+    }
+
+    WorldDiff(boolean decorated) {
+        this.decorated = decorated;
         for (Category category : Category.values()) {
             chunks.put(category, new LinkedHashSet<>());
             elements.put(category, 0L);
@@ -91,7 +108,9 @@ public final class WorldDiff {
         count(Category.BLOCKS, chunk, sections(a.blocks, b.blocks, 4096));
         count(Category.BIOMES, chunk, sections(a.biomes, b.biomes, 64));
         count(Category.HEIGHTMAPS, chunk, heights(a.heightmaps, b.heightmaps));
-        count(Category.STRUCTURE_STARTS, chunk, differingKeys(a.starts, b.starts));
+        count(Category.STRUCTURE_STARTS, chunk, decorated
+                ? differingKeys(withoutDecorationState(a.starts), withoutDecorationState(b.starts))
+                : differingKeys(a.starts, b.starts));
         count(Category.REFERENCES, chunk, references(a.references, b.references));
         count(Category.BLOCK_ENTITIES, chunk, differingKeys(a.blockEntities, b.blockEntities));
         count(Category.ENTITIES, chunk, multiset(a.entities, b.entities));
@@ -103,6 +122,19 @@ public final class WorldDiff {
             chunks.get(category).add(chunk);
             elements.merge(category, differences, Long::sum);
         }
+    }
+
+    private static Map<String, CompoundTag> withoutDecorationState(Map<String, CompoundTag> starts) {
+        Map<String, CompoundTag> copies = new HashMap<>();
+        starts.forEach((id, start) -> {
+            CompoundTag copy = start.copy();
+            ListTag pieces = copy.getList("Children", Tag.TAG_COMPOUND);
+            for (int i = 0; i < pieces.size(); i++) {
+                DECORATION_STATE.forEach(pieces.getCompound(i)::remove);
+            }
+            copies.put(id, copy);
+        });
+        return copies;
     }
 
     private static <K> Set<K> union(Map<K, ?> a, Map<K, ?> b) {

@@ -2,6 +2,8 @@ package fr.eriniumgroup.eriperf.compare;
 
 import fr.eriniumgroup.eriperf.compare.Verdict.Snapshot;
 import fr.eriniumgroup.eriperf.compare.WorldDiff.Category;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -129,6 +131,52 @@ class VerdictTest {
         assertFalse(full(start).result(Category.STRUCTURE_STARTS).passed());
         assertFalse(full(reference).passed());
         assertFalse(full(reference).result(Category.REFERENCES).passed());
+    }
+
+    /**
+     * Relevé sur le jeu seul : d'un lancement à l'autre, le drapeau {@code hps} d'un couloir de puits de mine (spawner
+     * déjà posé) diffère, car il est écrit pendant la décoration.
+     */
+    @Test
+    void decorationStateOfAStructurePieceIsIgnoredInFull() throws IOException {
+        references = List.of(mineshaft("m1", "minecraft:full", 1, 0), mineshaft("m2", "minecraft:full", 1, 0),
+                mineshaft("m3", "minecraft:full", 1, 0));
+
+        Verdict verdict = full(mineshaft("m4", "minecraft:full", 0, 0));
+
+        assertTrue(verdict.passed(), verdict.report());
+    }
+
+    @Test
+    void movedStructurePieceFailsInFull() throws IOException {
+        references = List.of(mineshaft("p1", "minecraft:full", 1, 0), mineshaft("p2", "minecraft:full", 1, 0),
+                mineshaft("p3", "minecraft:full", 1, 0));
+
+        Verdict verdict = full(mineshaft("p4", "minecraft:full", 1, 16));
+
+        assertFalse(verdict.result(Category.STRUCTURE_STARTS).passed(), verdict.report());
+    }
+
+    @Test
+    void structureStartsStayStrictBeforeDecoration() throws IOException {
+        Verdict verdict = carvers(mineshaft("d1", "minecraft:carvers", 0, 0), mineshaft("d2", "minecraft:carvers", 1, 0));
+
+        assertFalse(verdict.result(Category.STRUCTURE_STARTS).passed(), verdict.report());
+    }
+
+    private Path mineshaft(String name, String status, int spiderPlaced, int x) throws IOException {
+        return world(name, chunks -> {
+            chunks.forEach(c -> c.status(status));
+            CompoundTag piece = new CompoundTag();
+            piece.putString("id", "minecraft:mscorridor");
+            piece.putIntArray("BB", new int[]{x, 20, 0, x + 4, 22, 4});
+            piece.putInt("hps", spiderPlaced);
+            CompoundTag start = TestChunk.start("minecraft:mineshaft", -1, 0);
+            ListTag children = new ListTag();
+            children.add(piece);
+            start.put("Children", children);
+            chunks.get(0).starts.put("minecraft:mineshaft", start);
+        });
     }
 
     @Test
