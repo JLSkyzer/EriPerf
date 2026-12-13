@@ -141,6 +141,17 @@ les décorations et sur monde terminé, avec le mod (qui ne change encore rien) 
 - Trois mondes abîmés exprès sont refusés : eau changée en pierre (avant décorations), minerai de diamant changé en
   émeraude (monde terminé, vu par le recensement), biome du Nether changé.
 
+## Jar sur un serveur Forge de production (13/12/2026)
+
+Jar construit (`eriperf-forge-1.20.1-0.1.0.jar`) posé dans un serveur Forge 47.4.23 installé par l'installeur
+officiel, sans environnement de développement.
+
+- Avec le mod : chargé, Mixin appliqué (ligne « EriPerf: mixins applied », donc la table des noms de production est
+  bonne), démarrage et arrêt propres, aucune ligne ERROR ni FATAL.
+- Avec `-Deriperf.disabled=true` : chargé, Mixin non appliqué, aucune ligne ERROR ni FATAL.
+
+Cet essai ne mesure aucun débit et ne compare pas le monde.
+
 ## Pas encore mesuré
 
 Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures.
