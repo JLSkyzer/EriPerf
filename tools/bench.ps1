@@ -147,16 +147,22 @@ function Enter-Lock([string]$LockPath, [string]$Name, [string]$Line) {
     return $null
 }
 
-# Vide le verrou seulement s'il porte encore notre identifiant.
+# Retire du verrou notre seule ligne : une autre session a pu y ajouter la sienne (lancement en parallèle).
 function Exit-Lock([string]$LockPath, [string]$Id) {
     $lockStream = Open-Exclusive $LockPath
     try {
-        if ((Read-Stream $lockStream).Contains($Id)) {
-            Write-Stream $lockStream ''
-            Write-Host "Verrou libéré."
-        } else {
+        $held = Read-Stream $lockStream
+        if (-not $held.Contains($Id)) {
             Write-Warning "Le verrou ne porte plus notre ligne : il est laissé tel quel."
+            return
         }
+        $kept = @($held -split "`n" | Where-Object { -not $_.Contains($Id) })
+        if (Test-BlankText ($kept -join '')) {
+            Write-Stream $lockStream ''
+        } else {
+            Write-Stream $lockStream (($kept -join "`n").TrimEnd() + "`n")
+        }
+        Write-Host "Verrou libéré."
     } finally {
         $lockStream.Dispose()
     }
