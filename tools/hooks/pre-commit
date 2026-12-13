@@ -1,0 +1,9 @@
+#!/bin/sh
+# Dépôt public : refuse un chemin local Windows ou une adresse personnelle dans les lignes ajoutées.
+found=$(git diff --cached -U0 --no-color | grep '^+' | grep -v '^+++' \
+  | grep -nE '(^|[^A-Za-z])[A-Za-z]:(\\\\?|/)(Users|Mods|Program Files|Documents)|@(gmail|outlook|hotmail|live|yahoo)\.')
+if [ -n "$found" ]; then
+  echo "pre-commit : chemin local ou adresse personnelle dans les lignes ajoutees :" >&2
+  echo "$found" >&2
+  exit 1
+fi

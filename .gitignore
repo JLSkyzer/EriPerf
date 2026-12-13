@@ -1,0 +1,19 @@
+.gradle/
+build/
+run/
+out/
+.idea/
+*.iml
+.vscode/
+.eclipse/
+.classpath
+.project
+.settings/
+bin/
+*.jfr
+hs_err_pid*
+replay_pid*
+# Notes de travail locales : jamais publiées.
+tasks/
+cahier-des-charges-*.md
+.superpowers/

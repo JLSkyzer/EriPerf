@@ -1,0 +1,9 @@
+EriPerf
+Copyright (c) 2026 JLSkyzer - MIT License (see LICENSE).
+
+EriPerf is an unofficial port of C2ME (Concurrent Chunk Management Engine) to
+Minecraft Forge 1.20.1. It is not affiliated with, nor endorsed by, the C2ME
+authors.
+
+C2ME - https://github.com/RelativityMC/C2ME-fabric (branch ver/1.20.1)
+Copyright (c) 2021-2024 ishland - MIT License (see licenses/C2ME-MIT.txt).
