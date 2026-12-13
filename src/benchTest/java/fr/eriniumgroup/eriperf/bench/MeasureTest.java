@@ -1,6 +1,7 @@
 package fr.eriniumgroup.eriperf.bench;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
@@ -38,6 +39,19 @@ class MeasureTest {
         assertEquals(2, measure.saves());
         assertEquals(0, measure.rewrittenChunks());
         assertEquals(List.of(), measure.rejections("complet", true));
+    }
+
+    /**
+     * En solo, le serveur resauvegarde sans arrêt les chunks autour du joueur : ces sauvegardes hors de la passe ne
+     * doivent pas relancer l'attente de calme du déchargement.
+     */
+    @Test
+    void savesOutsideTheRectangleAreNotReported() {
+        Measure measure = generation();
+
+        assertTrue(measure.saved(FIRST, TARGET));
+        assertFalse(measure.saved(Order.pack(40, 40), TARGET));
+        assertEquals(1, measure.saves());
     }
 
     @Test

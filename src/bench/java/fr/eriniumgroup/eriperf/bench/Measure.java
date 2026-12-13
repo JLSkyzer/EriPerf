@@ -51,15 +51,17 @@ final class Measure {
         }
     }
 
-    void saved(long key, int status) {
+    /** Compte la sauvegarde d'un chunk de la passe. Faux pour un chunk hors du rectangle. */
+    boolean saved(long key, int status) {
         if (outside(key)) {
-            return;
+            return false;
         }
         saves++;
         if (disk.containsKey(key)) {
             rewritten.add(key);
         }
         seenOnDisk(key, status);
+        return true;
     }
 
     /** Le chunk a atteint l'étape demandée. Faux s'il est hors passe ou déjà compté. */

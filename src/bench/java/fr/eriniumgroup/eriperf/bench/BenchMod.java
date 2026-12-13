@@ -242,8 +242,8 @@ public final class BenchMod {
 
     @SubscribeEvent
     public void onDataSave(ChunkDataEvent.Save event) {
-        if (measure != null && event.getLevel() == level) {
-            measure.saved(event.getChunk().getPos().toLong(), statusOf(event.getData()));
+        if (measure != null && event.getLevel() == level
+                && measure.saved(event.getChunk().getPos().toLong(), statusOf(event.getData()))) {
             lastSaveTick = ticksInState;
         }
     }
@@ -520,6 +520,9 @@ public final class BenchMod {
         if (!drained && ticksInState < DRAIN_LIMIT_TICKS) {
             return;
         }
+        log("dechargement " + (drained ? "termine" : "INCOMPLET") + " apres " + ticksInState + " ticks, chunks charges="
+                + level.getChunkSource().getLoadedChunksCount() + " base=" + baseline
+                + " ticks depuis la derniere sauvegarde de la passe=" + (ticksInState - lastSaveTick));
         server.saveEverything(true, true, true);
         line.addProperty("sauvegardes", measure.saves());
         line.addProperty("chunksReecrits", measure.rewrittenChunks());
