@@ -1,4 +1,4 @@
-package fr.eriniumgroup.eriperf.mixin;
+package fr.eriniumgroup.eriperf.mixin.base;
 
 import fr.eriniumgroup.eriperf.EriPerf;
 import net.minecraft.server.MinecraftServer;

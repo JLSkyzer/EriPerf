@@ -8,8 +8,9 @@ par eux.
 
 ## État
 
-En construction. Le portage n'a pas commencé : ce dépôt ne contient pour l'instant
-que le socle et les outils de mesure. Aucun gain de performance n'est annoncé.
+En construction. Seul le socle de C2ME est porté (configuration, interrupteurs par
+module, choix du nombre de fils), avec des compteurs et la commande `/eriperf`.
+**Aucune optimisation n'est encore là** : aucun gain de performance n'est annoncé.
 
 ## Construire
 
@@ -19,13 +20,52 @@ Java 17 requis.
 ./gradlew build
 ```
 
-Le jar est produit dans `build/libs/`.
+Le jar du mod est `build/libs/eriperf-forge-1.20.1-<version>.jar`, MixinExtras compris. Celui qui finit par `-slim`
+ne le contient pas : il ne fonctionne pas seul.
 
 Après un clone, activer le contrôle des fichiers avant commit :
 
 ```
 git config core.hooksPath tools/hooks
 ```
+
+## Configuration
+
+`config/eriperf.toml` est créé au premier lancement. Chaque réglage vaut `"default"` tant qu'on n'y touche pas, et son
+commentaire donne la valeur par défaut.
+
+| Réglage | Défaut | Effet |
+|---|---|---|
+| `base.enabled` | `true` | Socle commun ; `false` éteint tous les modules |
+| `serverutils.enabled` | `true` | Commande `/eriperf` |
+| `threads.count` | `0` | Nombre de fils de travail ; `0` laisse la formule décider |
+| `threads.formula` | `eriperf` | `eriperf`, ou `c2me` pour la formule plus stricte du mod d'origine |
+| `counters.enabled` | `true` | Compteurs de chunks et surveillance des blocages |
+| `counters.stallSeconds` | `30` | Délai sans aucune étape terminée avant d'écrire les derniers évènements au journal |
+| `counters.eventBuffer` | `256` | Nombre d'évènements gardés en mémoire |
+| `log.base`, `log.serverutils` | `false` | Journal détaillé d'un module |
+
+Un réglage peut être imposé au lancement : `-Deriperf.config.<réglage>=<valeur>`. Un fichier illisible est gardé en
+`eriperf.toml.bak` et remplacé. Aucun fil de travail n'est créé pour l'instant : les modules parallèles ne sont pas
+portés.
+
+Un autre mod peut éteindre un interrupteur qui le gêne, dans son `mods.toml` :
+
+```toml
+[modproperties.sonmodid]
+"eriperf:incompatibleConfig" = ["serverutils.enabled"]
+```
+
+## Compteurs
+
+Réservé aux opérateurs :
+
+- `/eriperf stats` : chunks générés et lus du disque (total et débit), écritures dont les réécritures, étapes de
+  génération en cours et terminées avec leurs durées, temps d'un tick serveur ;
+- `/eriperf modules` : nombre de fils retenu et pourquoi, modules actifs ou éteints et pourquoi.
+
+Si une étape de génération échoue, ou si aucune ne se termine alors qu'il en reste en cours, les étapes en attente et
+les derniers évènements sont écrits au journal.
 
 ## Vérifier que le monde ne change pas
 
@@ -43,4 +83,5 @@ Le mod se désactive entièrement avec `-Deriperf.disabled=true` au lancement de
 ## Licences
 
 MIT (`LICENSE`). Le travail repris de C2ME est sous MIT, Copyright (c) 2021-2024
-ishland (`NOTICE`, `licenses/C2ME-MIT.txt`).
+ishland (`NOTICE`, `licenses/C2ME-MIT.txt`). Le jar contient
+[MixinExtras](https://github.com/LlamaLad7/MixinExtras) (MIT, LlamaLad7), dont il porte la licence.

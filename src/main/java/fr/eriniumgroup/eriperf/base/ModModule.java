@@ -1,0 +1,24 @@
+package fr.eriniumgroup.eriperf.base;
+
+/** The parts of the mod that can be turned on or off, named after the C2ME module they port. */
+public enum ModModule {
+    BASE("base", "base"), SERVER_UTILS("server-utils", "serverutils");
+
+    public final String id;
+    /** Config section and mixin sub-package. */
+    public final String key;
+
+    ModModule(String id, String key) {
+        this.id = id;
+        this.key = key;
+    }
+
+    public static ModModule ofMixin(String mixinClassName) {
+        for (ModModule module : values()) {
+            if (mixinClassName.contains(".mixin." + module.key + ".")) {
+                return module;
+            }
+        }
+        throw new IllegalStateException("Mixin outside every module: " + mixinClassName);
+    }
+}

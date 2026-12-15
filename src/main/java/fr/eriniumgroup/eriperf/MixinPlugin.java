@@ -1,5 +1,7 @@
 package fr.eriniumgroup.eriperf;
 
+import fr.eriniumgroup.eriperf.base.ModModule;
+import fr.eriniumgroup.eriperf.base.Settings;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -8,18 +10,30 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Coupe tous les Mixins avec {@code -Deriperf.disabled=true} : le jeu se comporte alors comme sans le mod. Sert aux
- * mondes de référence de {@code tools/check-world.ps1}. Tout changement du jeu qui ne passe pas par un Mixin doit
- * suivre le même réglage.
+ * Applique les Mixins des modules actifs, et aucun avec {@code -Deriperf.disabled=true} : le jeu se comporte alors
+ * comme sans le mod. Sert aux mondes de référence de {@code tools/check-world.ps1}. Tout changement du jeu qui ne
+ * passe pas par un Mixin doit suivre le même réglage.
  */
 public final class MixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        return !Boolean.getBoolean("eriperf.disabled");
+        if (EriPerf.disabled()) {
+            return false;
+        }
+        Settings settings = Settings.get();
+        if (!settings.enabled(ModModule.ofMixin(mixinClassName))) {
+            return false;
+        }
+        // Sans compteurs, le chronométrage des étapes n'a rien à alimenter.
+        return settings.counters() || !mixinClassName.endsWith(".MixinChunkStatus");
     }
 
     @Override
     public void onLoad(String mixinPackage) {
+        // La configuration est lue ici, avant que les classes du jeu soient transformées.
+        if (!EriPerf.disabled()) {
+            Settings.get();
+        }
     }
 
     @Override

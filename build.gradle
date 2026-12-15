@@ -89,17 +89,26 @@ mixin {
 
 repositories { mavenCentral() }
 
+// MixinExtras (MIT) est livré dans le jar du mod (jarJar) ; Forge n'en fournit pas.
+jarJar.enable()
+
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:${mixinextras_version}"))
+    implementation(jarJar("io.github.llamalad7:mixinextras-forge:${mixinextras_version}")) {
+        jarJar.ranged(it, "[${mixinextras_version},)")
+    }
 
     benchTestImplementation sourceSets.bench.output
     compareTestImplementation sourceSets.compare.output
-    ['benchTest', 'compareTest'].each { set ->
+    ['test', 'benchTest', 'compareTest'].each { set ->
         add("${set}Implementation", 'org.junit.jupiter:junit-jupiter:5.10.2')
         add("${set}RuntimeOnly", 'org.junit.platform:junit-platform-launcher:1.10.2')
     }
 }
+
+tasks.named('test') { useJUnitPlatform() }
 
 ['benchTest', 'compareTest'].each { name ->
     def tests = tasks.register(name, Test) {
@@ -136,7 +145,8 @@ tasks.named('processResources', ProcessResources).configure {
     filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) { expand values }
 }
 
-tasks.named('jar', Jar).configure {
+// Le jar livré est celui de jarJar (avec MixinExtras) ; « jar » sans les bibliothèques devient « -slim ».
+def shipped = {
     from('LICENSE', 'NOTICE')
     from('licenses') { into 'licenses' }
     manifest {
@@ -148,7 +158,21 @@ tasks.named('jar', Jar).configure {
                 'MixinConfigs': 'eriperf.mixins.json'
         )
     }
+}
+
+tasks.named('jar', Jar).configure(shipped)
+tasks.named('jar', Jar).configure {
+    archiveClassifier = 'slim'
     finalizedBy 'reobfJar'
 }
+tasks.named('jarJar', Jar).configure(shipped)
+tasks.named('jarJar', Jar).configure {
+    archiveClassifier = ''
+    from sourceSets.main.output
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    finalizedBy 'reobfJarJar'
+}
+reobf { jarJar {} }
+tasks.named('assemble') { dependsOn 'jarJar' }
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

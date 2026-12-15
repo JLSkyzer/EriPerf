@@ -1,0 +1,134 @@
+package fr.eriniumgroup.eriperf.base;
+
+import fr.eriniumgroup.eriperf.config.ConfigFile;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.fml.loading.FMLPaths;
+import net.minecraftforge.fml.loading.LoadingModList;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** The configuration, read once when the first mixin decision is needed, before the game classes load. */
+public final class Settings {
+    private static final Logger LOGGER = LoggerFactory.getLogger("EriPerf config");
+    /** A mod lists here, in its {@code [modproperties]}, the EriPerf switches that must be off when it is present. */
+    private static final String INCOMPATIBLE_PROPERTY = "eriperf:incompatibleConfig";
+
+    private final ThreadCount threads;
+    private final Map<ModModule, String> disabled;
+    private final Set<ModModule> debug;
+    private final boolean counters;
+    private final int stallSeconds;
+    private final int eventBuffer;
+
+    private Settings(ThreadCount threads, Map<ModModule, String> disabled, Set<ModModule> debug, boolean counters,
+                     int stallSeconds, int eventBuffer) {
+        this.threads = threads;
+        this.disabled = disabled;
+        this.debug = debug;
+        this.counters = counters;
+        this.stallSeconds = stallSeconds;
+        this.eventBuffer = eventBuffer;
+    }
+
+    public static Settings get() {
+        return Holder.LOADED;
+    }
+
+    /** Reads every key: the ones that are not read would be removed from the file. */
+    public static Settings read(ConfigFile config, ThreadCount.Machine machine) {
+        Map<ModModule, String> disabled = new EnumMap<>(ModModule.class);
+        Set<ModModule> debug = EnumSet.noneOf(ModModule.class);
+        for (ModModule module : ModModule.values()) {
+            String key = module.key + ".enabled";
+            if (!config.getBoolean(key, true, comment(module))) {
+                String mod = config.disabledBy(key);
+                disabled.put(module, mod == null ? "config" : "turned off by " + mod);
+            }
+            if (config.getBoolean("log." + module.key, false, "Detailed log of " + module.id)) {
+                debug.add(module);
+            }
+        }
+        if (disabled.containsKey(ModModule.BASE)) {
+            for (ModModule module : ModModule.values()) {
+                disabled.putIfAbsent(module, "base is off");
+            }
+        }
+
+        long count = config.getLong("threads.count", 0, 0, 256, "Worker threads; 0 lets threads.formula decide");
+        ThreadCount.Formula formula = config.getEnum("threads.formula", ThreadCount.Formula.ERIPERF,
+                "eriperf, or c2me for the stricter formula of the original mod");
+        boolean counters = config.getBoolean("counters.enabled", true, "Chunk counters and stall watchdog");
+        int stall = (int) config.getLong("counters.stallSeconds", 30, 5, 3600,
+                "Seconds without any finished step before the last events are logged");
+        int buffer = (int) config.getLong("counters.eventBuffer", 256, 16, 65536, "Last events kept in memory");
+
+        return new Settings(ThreadCount.compute(count, formula, machine), disabled, debug,
+                counters && !disabled.containsKey(ModModule.BASE), stall, buffer);
+    }
+
+    private static String comment(ModModule module) {
+        return switch (module) {
+            case BASE -> "Shared parts; off turns every module off";
+            case SERVER_UTILS -> "The /eriperf command";
+        };
+    }
+
+    public ThreadCount threads() {
+        return threads;
+    }
+
+    public boolean enabled(ModModule module) {
+        return !disabled.containsKey(module);
+    }
+
+    public String disabledReason(ModModule module) {
+        return disabled.get(module);
+    }
+
+    public boolean debug(ModModule module) {
+        return debug.contains(module);
+    }
+
+    public boolean counters() {
+        return counters;
+    }
+
+    public int stallSeconds() {
+        return stallSeconds;
+    }
+
+    public int eventBuffer() {
+        return eventBuffer;
+    }
+
+    private static final class Holder {
+        static final Settings LOADED = load();
+
+        private static Settings load() {
+            ConfigFile config = ConfigFile.open(FMLPaths.CONFIGDIR.get().resolve("eriperf.toml"),
+                    key -> System.getProperty("eriperf.config." + key), turnedOffByMods(), LOGGER::warn);
+            Settings settings = read(config, new ThreadCount.Machine(Runtime.getRuntime().availableProcessors(),
+                    Runtime.getRuntime().maxMemory() / 1024.0 / 1024.0 / 1024.0, FMLEnvironment.dist.isClient(),
+                    System.getProperty("os.name").startsWith("Windows")));
+            config.save();
+            return settings;
+        }
+
+        private static Map<String, String> turnedOffByMods() {
+            Map<String, String> turnedOff = new HashMap<>();
+            LoadingModList.get().getMods().forEach(mod -> {
+                if (mod.getModProperties().get(INCOMPATIBLE_PROPERTY) instanceof List<?> keys) {
+                    keys.forEach(key -> turnedOff.put(String.valueOf(key), mod.getModId()));
+                }
+            });
+            return turnedOff;
+        }
+    }
+}

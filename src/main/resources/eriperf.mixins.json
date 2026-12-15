@@ -5,6 +5,6 @@
   "plugin": "fr.eriniumgroup.eriperf.MixinPlugin",
   "compatibilityLevel": "JAVA_16",
   "refmap": "eriperf.refmap.json",
-  "mixins": ["MixinMinecraftServer"],
+  "mixins": ["base.MixinChunkStatus", "base.MixinMinecraftServer"],
   "injectors": {"defaultRequire": 1}
 }
