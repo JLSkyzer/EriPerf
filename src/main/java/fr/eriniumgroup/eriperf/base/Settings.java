@@ -77,6 +77,10 @@ public final class Settings {
         return switch (module) {
             case BASE -> "Shared parts; off turns every module off";
             case SERVER_UTILS -> "The /eriperf command";
+            case OPTS_MATH -> "Faster noise sampling, same results";
+            case OPTS_WORLDGEN_GENERAL -> "Cheaper random generators for structures and positions, same results";
+            case OPTS_WORLDGEN_VANILLA -> "Faster aquifers, fluid levels and End biomes";
+            case OPTS_ALLOCS -> "Fewer objects created while generating and saving";
         };
     }
 

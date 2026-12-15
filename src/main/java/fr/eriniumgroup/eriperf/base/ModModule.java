@@ -2,7 +2,9 @@ package fr.eriniumgroup.eriperf.base;
 
 /** The parts of the mod that can be turned on or off, named after the C2ME module they port. */
 public enum ModModule {
-    BASE("base", "base"), SERVER_UTILS("server-utils", "serverutils");
+    BASE("base", "base"), SERVER_UTILS("server-utils", "serverutils"), OPTS_MATH("opts-math", "optsmath"),
+    OPTS_WORLDGEN_GENERAL("opts-worldgen-general", "optsworldgengeneral"),
+    OPTS_WORLDGEN_VANILLA("opts-worldgen-vanilla", "optsworldgenvanilla"), OPTS_ALLOCS("opts-allocs", "optsallocs");
 
     public final String id;
     /** Config section and mixin sub-package. */
