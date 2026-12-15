@@ -152,6 +152,36 @@ officiel, sans environnement de développement.
 
 Cet essai ne mesure aucun débit et ne compare pas le monde.
 
+## E1 : monde, serveur de production et coût du socle (15/12/2026)
+
+Mod d'E1 (`5780566`) : configuration, modules, compteurs, commande `/eriperf`. Aucun calcul n'est changé ni mis en
+parallèle. Mini PC, Forge 47.4.23, Java 17.0.21.
+
+- **Monde** : `tools/check-world.ps1`, trois dimensions, avant les décorations et terminé, contre les références sans
+  le mod : **6 cas sur 6 conformes**. MixinExtras est bien active en développement (première ligne
+  « Initializing MixinExtras » des journaux).
+- **Serveur Forge de production** (installé par l'installeur officiel, jar construit) : monde neuf, relu, puis mod
+  désactivé par `-Deriperf.disabled=true` : trois démarrages et arrêts propres, aucune ligne ERROR ni FATAL ;
+  929 chunks générés, 15 743 étapes terminées, aucune restée ouverte ; au rechargement, 929 chunks lus du disque et
+  1047 écritures sur 1068 sont des réécritures.
+
+**Coût en débit** : serveur dédié, `-Xmx8G`, essais seuls sur la machine, trois paires sans et avec le mod, ordre
+inversé à la deuxième. Sans le mod : `BENCH_WITHOUT_MOD=true`, et le journal ne porte pas « mixins applied ».
+
+| chunks/s, un nombre par lancement | Sans le mod | Avec le mod | Écart des moyennes |
+|---|---|---|---|
+| Génération, tous les lancements | 38,9 · 39,2 · 39,7 | 40,1 · **35,1** · 39,4 | -2,7 % |
+| Génération, sans le lancement perturbé | 38,9 · 39,2 · 39,7 | 40,1 · 39,4 | +1,2 % |
+| Rechargement | 405,7 · 410,3 · 415,2 | 406,2 · 399,2 · 427,8 | +0,2 % |
+
+**Aucun coût mesurable.** Les lancements non perturbés d'un même cas s'écartent d'environ 2 % en génération et 7 % au
+rechargement : un coût plus petit que cela ne se verrait pas.
+
+Le lancement à 35,1 est écarté à la lecture des relevés, après coup : à son premier passage la machine était chargée à
+77 % dont 19 % par le jeu (ailleurs : 26 à 29 % de charge, dont 23 à 26 % pour le jeu), et le jeu n'a obtenu que 3,0
+cœurs au lieu de 4,0. La cause extérieure n'est pas identifiée. `tools/bench.ps1` ne rejette pas un tel passage : à
+corriger avant de mesurer le premier gain.
+
 ## Pas encore mesuré
 
 Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures.
