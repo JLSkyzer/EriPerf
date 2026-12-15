@@ -18,6 +18,8 @@ résultat, EriPerf garde le code du jeu ou en fait une réécriture qui rend exa
 | `ListTag.add` qui retourne `false` en silence | Le jeu lève `UnsupportedOperationException` sur un élément de mauvais type ; un mod qui s'appuie là-dessus se comporterait autrement. | Un gain non pris (négligeable) |
 | Remplacement de `Util.sequence*` | Le jeu utilise déjà `CompletableFuture.allOf` ; la version de C2ME demande sa bibliothèque asyncutil. | Un gain non pris |
 | Réutilisation de `FeaturePlaceContext` | Le gain d'allocation est négligeable, et la réécriture contourne les surcharges de `Feature.place` d'autres mods. | Un gain non pris |
+| Remplacement de `Maps.newHashMap` dans `NbtOps$NbtRecordBuilder.build` | Le jeu y renvoie un `HashMap` : un `@Redirect` ne peut pas rendre une table fastutil, il faudrait réécrire la méthode (ou une transformation ASM comme chez C2ME) pour un gain mineur. | Un gain non pris (non mesuré) |
+| Raccourci de `SequenceRuleSource.apply` | Le jeu l'a déjà pour une règle seule. | Aucun |
 | `NbtCompound$1` / `NbtList$1` | Non enregistrés dans le `mixins.json` de C2ME : code mort chez lui aussi. | Aucun |
 
 ### Porté autrement
@@ -33,5 +35,13 @@ résultat, EriPerf garde le code du jeu ou en fait une réécriture qui rend exa
   `optsworldgenvanilla.optimizeAquifer`, coupé tout seul si le mod `cavetweaks` est installé.
 - **Biomes de l'End** : cache par fil, clé (x, z) sans la hauteur, comme C2ME. Exact tant que l'érosion de
   l'End ne dépend pas de la hauteur (vrai en vanilla). Réglage `optsworldgenvanilla.useEndBiomeCache`.
-- **Transformation ASM de `NbtOps`** de C2ME : remplacée par un `@Redirect`.
+- **Transformation ASM de `NbtOps`** de C2ME : non reprise (voir plus haut).
+- **Étiquettes NBT** : `CompoundTag` et `ListTag` sur des collections fastutil, comme C2ME. L'ordre des clés d'un
+  composé change (les formes texte les trient, la comparaison du monde aussi) : les octets d'un chunk enregistré
+  les listent dans un autre ordre, pour le même contenu. Réglage `optsallocs.fastNbtMaps`, coupé tout seul si
+  `lithium`, `canary` ou `radium` est installé.
+- **Règles de surface** : le fournisseur de biome n'est plus recréé à chaque bloc ; il lit la dernière position
+  enregistrée par `updateY`. Un mod qui garderait ce fournisseur d'un bloc à l'autre verrait le biome du bloc
+  courant, pas celui de l'appel. Cela demande un Access Transformer (`META-INF/accesstransformer.cfg`) :
+  l'interface `SurfaceRule` et deux constructeurs de NBT sont cachés dans le jeu.
 - **Accès à `BlockPos`** : le widener de C2ME est remplacé par les méthodes publiques `getX/getY/getZ`.
