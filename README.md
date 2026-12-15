@@ -8,9 +8,13 @@ par eux.
 
 ## État
 
-En construction. Seul le socle de C2ME est porté (configuration, interrupteurs par
-module, choix du nombre de fils), avec des compteurs et la commande `/eriperf`.
-**Aucune optimisation n'est encore là** : aucun gain de performance n'est annoncé.
+En construction. Sont portés : le socle de C2ME (configuration, interrupteurs par module, choix du nombre de fils,
+compteurs, commande `/eriperf`) et ses quatre modules d'optimisation sans parallélisme (`opts-math`,
+`opts-worldgen-general`, `opts-worldgen-vanilla`, `opts-allocs`). Le monde généré est le même qu'avec le jeu seul (trois
+dimensions comparées). Gain mesuré, un mini PC, serveur dédié : génération environ +8 % de chunks par seconde, CPU
+par chunk -4 % ; il vient presque entièrement de `opts-allocs`. Détails et réserves : `docs/mesures.md`. Ce qui diffère
+de C2ME, et pourquoi : `docs/ecarts-c2me.md`. **Le parallélisme, d'où C2ME tire l'essentiel de son gain, n'est pas
+encore porté.**
 
 ## Construire
 
@@ -43,6 +47,10 @@ commentaire donne la valeur par défaut.
 | `counters.enabled` | `true` | Compteurs de chunks et surveillance des blocages |
 | `counters.stallSeconds` | `30` | Délai sans aucune étape terminée avant d'écrire les derniers évènements au journal |
 | `counters.eventBuffer` | `256` | Nombre d'évènements gardés en mémoire |
+| `optsmath.enabled`, `optsworldgengeneral.enabled`, `optsworldgenvanilla.enabled`, `optsallocs.enabled` | `true` | Un module d'optimisation |
+| `optsworldgenvanilla.optimizeAquifer` | `true` | Calcul des nappes réécrit ; coupé tout seul avec `cavetweaks` |
+| `optsworldgenvanilla.useEndBiomeCache` | `true` | Cache des biomes de l'End ; à couper si un datapack les fait dépendre de la hauteur |
+| `optsallocs.fastNbtMaps` | `true` | Étiquettes NBT sur des collections fastutil ; coupé tout seul avec `lithium`, `canary` ou `radium` |
 | `log.base`, `log.serverutils` | `false` | Journal détaillé d'un module |
 
 Un réglage peut être imposé au lancement : `-Deriperf.config.<réglage>=<valeur>`. Un fichier illisible est gardé en

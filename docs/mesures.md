@@ -182,6 +182,52 @@ Le lancement à 35,1 est écarté à la lecture des relevés, après coup : à s
 cœurs au lieu de 4,0. La cause extérieure n'est pas identifiée. `tools/bench.ps1` ne rejette pas un tel passage : à
 corriger avant de mesurer le premier gain.
 
+## E2 : monde et gain des quatre modules d'optimisation (15/12/2026)
+
+Mod d'E2 (`17951e2`) : `opts-math`, `opts-worldgen-general`, `opts-worldgen-vanilla`, `opts-allocs`. Mini PC, Forge
+47.4.23, Java 17.0.21, serveur dédié, `-Xmx8G`, essais seuls sur la machine (verrou sensible).
+Aucun calcul n'est encore mis en parallèle.
+
+- **Monde** : `tools/check-world.ps1`, trois dimensions, avant les décorations et terminé, contre les références sans
+  le mod : **6 cas sur 6 conformes**. Chaque monde candidat a appliqué les 18 Mixins (rapport « mixins applied: 18 of
+  18 » lu dans les six journaux). La zone comparée n'a pas été choisie pour contenir de l'abîme profond ou des nappes
+  de lave : la réécriture des nappes est aussi vérifiée par lecture du code du jeu (voir `ecarts-c2me.md`).
+- **Serveur Forge de production** (jar construit) : monde neuf puis relu, 18 Mixins sur 18 appliqués, aucune ligne
+  ERROR ni FATAL.
+
+**Gain** : le mod avec les quatre modules coupés (`BENCH_ERIPERF`, « sans ») contre le mod complet (« avec »), trois
+paires, ordre inversé à la deuxième. Le CPU par chunk est celui des fils de génération (`Worker-Main`) : cœurs moyens
+× secondes ÷ chunks.
+
+| Génération | Sans les quatre modules | Avec les quatre modules | Écart des moyennes |
+|---|---|---|---|
+| chunks/s, un nombre par lancement | 39,6 · 40,0 · 39,9 | 43,2 · 42,5 · 43,6 | **+8,1 %** |
+| CPU de génération par chunk (ms) | 89,7 · 89,0 · 89,2 | 85,9 · 86,3 · 85,6 | **-3,8 %** |
+| Rechargement, chunks/s | 431,8 · 412,9 · 409,9 | 418,5 · 413,8 · 409,3 | -1,0 % (bruit) |
+
+Aucune des trois paires ne se recouvre : l'écart entre lancements d'un même cas est d'environ 1 %, le gain en est
+bien distinct. Le débit gagne plus que le CPU ne baisse ; l'écart n'est pas expliqué (le ramasse-miettes n'a pas été
+relevé). Au rechargement, un passage par cas a été rejeté pour charge extérieure (6 et 7 % de la machine) mais compté
+dans la moyenne : l'écart de -1,0 % est dans le bruit.
+
+**Quel module** : un lancement par module, les trois autres coupés, comparé à la moyenne « sans » (génération).
+
+| Module seul | chunks/s | Écart | CPU par chunk (ms) | Écart |
+|---|---|---|---|---|
+| `opts-math` | 39,7 | -0,4 % | 89,7 | +0,4 % |
+| `opts-worldgen-general` | 39,5 | -0,8 % | 89,7 | +0,4 % |
+| `opts-worldgen-vanilla` | 39,5 | -0,9 % | 89,8 | +0,6 % |
+| `opts-allocs` | 43,0 | **+7,9 %** | 86,0 | **-3,7 %** |
+| `opts-allocs`, sans ses étiquettes NBT | 43,2 | +8,4 % | 87,2 | -2,3 % |
+
+**Tout le gain mesuré vient de `opts-allocs`**, et pas de ses étiquettes NBT : il reste le texte des identifiants, les
+règles de surface, `MaterialRuleList` et le `BitSet` des filons, sans que la mesure les sépare. Les trois autres
+modules ne se distinguent pas du bruit sur cette machine et cette zone : un gain de l'ordre de 1 % ne se verrait pas.
+Un seul lancement par module : ces lignes donnent un ordre de grandeur, pas une moyenne.
+
+Le rejet des passages perturbés par une charge extérieure (corrigé pour E2, voir le lancement écarté d'E1) a servi :
+aucun passage de génération n'a été rejeté, la charge extérieure maximale relevée est de 4 %.
+
 ## Pas encore mesuré
 
 Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures.
