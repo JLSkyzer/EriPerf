@@ -23,9 +23,9 @@ public final class NoiseMath {
     private NoiseMath() {
     }
 
-    /** {@code PerlinNoise.wrap}. */
+    /** {@code PerlinNoise.wrap}, with the game's rounding through a {@code long} (it saturates for huge values). */
     public static double wrap(double value) {
-        return value - Math.floor(value / 3.3554432E7 + 0.5) * 3.3554432E7;
+        return value - (double) Mth.lfloor(value / 3.3554432E7 + 0.5) * 3.3554432E7;
     }
 
     /** {@code ImprovedNoise.noise(x, y, z, yScale, yMax)}. */

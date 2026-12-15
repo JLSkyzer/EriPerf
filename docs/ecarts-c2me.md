@@ -27,14 +27,23 @@ résultat, EriPerf garde le code du jeu ou en fait une réécriture qui rend exa
 - **Aléatoire sans atomique** : une seule sous-classe de `LegacyRandomSource` (`NonAtomicLegacyRandom`),
   au lieu des classes séparées de C2ME. Elle reste un `LegacyRandomSource`, donc `WorldgenRandom` la traite
   comme celle du jeu, et `setSeed` oublie la valeur gaussienne en attente comme le jeu. Les suites de
-  valeurs sont comparées une à une au générateur du jeu (`NonAtomicLegacyRandomTest`).
+  valeurs sont comparées une à une au générateur du jeu (`NonAtomicLegacyRandomTest`). Le jeu fait planter un
+  générateur partagé à tort entre fils (`ThreadingDetector`) ; celui-ci donnerait des valeurs fausses sans le dire.
+  Aucun partage trouvé : les sites redirigés créent tous leur instance localement, et la fabrique positionnelle en
+  rend une neuve à chaque appel. L'`AtomicLong` du parent est encore créé : le gain est partiel.
 - **Bruit de Perlin** : mêmes opérations dans le même ordre que le jeu, comparées au bit près
-  (`NoiseMathTest`, 600 000 tirages).
-- **Nappes (`computeSubstance`)** : réécrit à partir du code du jeu pour supprimer le `MutableDouble` et ne
-  chercher chaque bloc de fluide qu'une fois ; `computeFluid` reste celui du jeu. Réglage
+  (`NoiseMathTest`, 600 000 tirages et des valeurs extrêmes). `wrap` garde l'arrondi du jeu par un `long` : la
+  version de C2ME (`Math.floor`) donne un autre résultat au-delà de 3e26 et pour l'infini. Les deux Mixins ont la
+  priorité 1090 de C2ME : leur `@Overwrite` passe après ceux des autres mods, qui seraient écrasés sans erreur.
+- **Nappes (`computeSubstance`)** : réécrit à partir du code du jeu pour supprimer le `MutableDouble` (et le
+  `Double` emballé relu à chaque calcul de pression) ; les appels à `at()` et `getAquiferStatus()` sont ceux du
+  jeu, dans le même ordre. `computeFluid` reste celui du jeu. Réglage
   `optsworldgenvanilla.optimizeAquifer`, coupé tout seul si le mod `cavetweaks` est installé.
 - **Biomes de l'End** : cache par fil, clé (x, z) sans la hauteur, comme C2ME. Exact tant que l'érosion de
-  l'End ne dépend pas de la hauteur (vrai en vanilla). Réglage `optsworldgenvanilla.useEndBiomeCache`.
+  l'End ne dépend pas de la hauteur (vrai en vanilla). La clé ne contient pas non plus l'échantillonneur de climat :
+  faux si une même source de biomes servait avec deux graines (un mod de graine par dimension ; en vanilla la
+  source est recréée par monde). La table de chaque fil reste en mémoire (environ 1 024 entrées) après la fermeture
+  d'un monde, comme chez C2ME. Réglage `optsworldgenvanilla.useEndBiomeCache`.
 - **Transformation ASM de `NbtOps`** de C2ME : non reprise (voir plus haut).
 - **Étiquettes NBT** : `CompoundTag` et `ListTag` sur des collections fastutil, comme C2ME. L'ordre des clés d'un
   composé change (les formes texte les trient, la comparaison du monde aussi) : les octets d'un chunk enregistré

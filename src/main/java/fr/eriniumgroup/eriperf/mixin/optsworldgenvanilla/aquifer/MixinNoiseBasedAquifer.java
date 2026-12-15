@@ -21,8 +21,9 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 
 /**
- * {@code computeSubstance} of the game's aquifer, without the {@code MutableDouble} and with each fluid block
- * looked up once. Every comparison, product and call happens in the game's order: the result is the same.
+ * {@code computeSubstance} of the game's aquifer, without the {@code MutableDouble} (and the boxed {@code Double}
+ * read back at every pressure). Every comparison, product and call happens in the game's order: the result is the
+ * same.
  * {@code computeFluid} is deliberately left to the game (C2ME's copy drops its deep dark test).
  */
 @Mixin(Aquifer.NoiseBasedAquifer.class)

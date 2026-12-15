@@ -43,6 +43,16 @@ class NoiseMathTest {
         }
     }
 
+    /** Le jeu arrondit par un {@code long} qui sature : au-delà de 3e26 son résultat n'est plus celui de {@code Math.floor}. */
+    @Test
+    void wrapIsTheGamesForExtremeValues() {
+        double[] values = {4e26, -4e26, 1e30, -1e30, Double.MAX_VALUE, -Double.MAX_VALUE, Double.POSITIVE_INFINITY,
+                Double.NEGATIVE_INFINITY, Double.NaN, -0.0, 0.0};
+        for (double value : values) {
+            assertSameBits(PerlinNoise.wrap(value), NoiseMath.wrap(value), value);
+        }
+    }
+
     @Test
     void improvedNoiseIsTheGames() throws ReflectiveOperationException {
         for (long seed : new long[] {0, 1, -77, 4815162342L}) {

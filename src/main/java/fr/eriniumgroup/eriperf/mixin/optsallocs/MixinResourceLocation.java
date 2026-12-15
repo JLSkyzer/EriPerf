@@ -15,10 +15,10 @@ import org.spongepowered.asm.mixin.Unique;
 public class MixinResourceLocation {
     @Shadow
     @Final
-    protected String namespace;
+    private String namespace;
     @Shadow
     @Final
-    protected String path;
+    private String path;
 
     /** The text is rebuilt at most once per thread that asks first: a {@code String} is safe to share. */
     @Unique
