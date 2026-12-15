@@ -76,6 +76,8 @@ public final class BenchMod {
     private final String mode = System.getProperty("bench.mode", "gen");
     private final String tag = System.getProperty("bench.tag", mode);
     private final String runId = System.getProperty("bench.id", "manuel");
+    /** Vrai pour comparer des mondes (tools/check-world.ps1) : la vitesse n'y compte pas, une charge extérieure ne l'invalide pas. */
+    private final boolean tolerateLoad = Boolean.parseBoolean(System.getProperty("bench.tolerateload", "false"));
     private final int window = Integer.parseInt(System.getProperty("bench.window", "800").trim());
     private final Long orderSeed = parseSeed(System.getProperty("bench.order", ""));
     private final ChunkStatus snapshot = parseSnapshot(System.getProperty("bench.snapshot", "FULL"));
@@ -531,7 +533,7 @@ public final class BenchMod {
         List<String> reasons = measure.rejections(runState, drained);
         String foreign = Measure.foreignLoad(line.get("chargeSysteme").getAsDouble(),
                 line.get("chargeJvm").getAsDouble(), solo);
-        if (foreign != null && phases.get(phaseIndex).measured()) {
+        if (foreign != null && !tolerateLoad && phases.get(phaseIndex).measured()) {
             reasons.add(foreign);
         }
         if (solo && phases.get(phaseIndex).measured() && fps.images() == 0) {

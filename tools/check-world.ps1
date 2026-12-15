@@ -70,7 +70,10 @@ function New-CheckWorld([string]$Name, [string]$Dimension, [string]$Snapshot, [s
     # Seuls les mondes de cet outil (check-…) sont effacés.
     if ($Name -like 'check-*' -and (Test-Path -LiteralPath $path)) { Remove-Item -LiteralPath $path -Recurse -Force }
     $previous = $env:BENCH_WITHOUT_MOD
+    $previousLoad = $env:BENCH_TOLERATELOAD
     $env:BENCH_WITHOUT_MOD = if ($WithoutMod) { 'true' } else { '' }
+    # On compare des mondes, pas des vitesses : une charge extérieure ne doit pas faire échouer la génération.
+    $env:BENCH_TOLERATELOAD = 'true'
     try {
         & (Join-Path $PSScriptRoot 'bench.ps1') -Mode window -Tag $Name -World $Name -Dir $bench `
             -Dimension $Dimension -Snapshot $Snapshot -Order $Order -Threads $Threads -LevelSeed $LevelSeed `
@@ -78,6 +81,7 @@ function New-CheckWorld([string]$Name, [string]$Dimension, [string]$Snapshot, [s
         $code = $LASTEXITCODE
     } finally {
         $env:BENCH_WITHOUT_MOD = $previous
+        $env:BENCH_TOLERATELOAD = $previousLoad
     }
     if ($code -ne 0) {
         Write-Host "Génération de $Name en échec (code $code)."
