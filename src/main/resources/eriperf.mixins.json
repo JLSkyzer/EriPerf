@@ -9,7 +9,10 @@
     "base.MixinChunkStatus",
     "base.MixinMinecraftServer",
     "optsmath.MixinImprovedNoise",
-    "optsmath.MixinPerlinNoise"
+    "optsmath.MixinPerlinNoise",
+    "optsworldgengeneral.MixinPositionalRandomFactory",
+    "optsworldgengeneral.MixinRedirectLegacyRandom",
+    "optsworldgengeneral.MixinRedirectLegacyRandomStatic"
   ],
   "injectors": {"defaultRequire": 1}
 }
