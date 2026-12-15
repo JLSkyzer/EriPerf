@@ -10,7 +10,9 @@ import org.slf4j.LoggerFactory;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -20,16 +22,22 @@ public final class Settings {
     /** A mod lists here, in its {@code [modproperties]}, the EriPerf switches that must be off when it is present. */
     private static final String INCOMPATIBLE_PROPERTY = "eriperf:incompatibleConfig";
 
+    /** Installed mods that ask for one of our switches to be off, as C2ME does ({@code incompatibleMod}). */
+    private static final Map<String, List<String>> KNOWN_INCOMPATIBLE = Map.of(
+            "cavetweaks", List.of("optsworldgenvanilla.optimizeAquifer"));
+
     private final ThreadCount threads;
+    private final Set<String> offSwitches;
     private final Map<ModModule, String> disabled;
     private final Set<ModModule> debug;
     private final boolean counters;
     private final int stallSeconds;
     private final int eventBuffer;
 
-    private Settings(ThreadCount threads, Map<ModModule, String> disabled, Set<ModModule> debug, boolean counters,
-                     int stallSeconds, int eventBuffer) {
+    private Settings(ThreadCount threads, Set<String> offSwitches, Map<ModModule, String> disabled,
+                     Set<ModModule> debug, boolean counters, int stallSeconds, int eventBuffer) {
         this.threads = threads;
+        this.offSwitches = offSwitches;
         this.disabled = disabled;
         this.debug = debug;
         this.counters = counters;
@@ -61,6 +69,16 @@ public final class Settings {
             }
         }
 
+        Set<String> offSwitches = new HashSet<>();
+        if (!config.getBoolean("optsworldgenvanilla.optimizeAquifer", true,
+                "Faster aquifer computation (underground water and lava)")) {
+            offSwitches.add("optsworldgenvanilla.aquifer.");
+        }
+        if (!config.getBoolean("optsworldgenvanilla.useEndBiomeCache", true,
+                "Remember The End's biomes per column; turn off if a datapack makes them depend on the height")) {
+            offSwitches.add("optsworldgenvanilla.theendbiomecache.");
+        }
+
         long count = config.getLong("threads.count", 0, 0, 256, "Worker threads; 0 lets threads.formula decide");
         ThreadCount.Formula formula = config.getEnum("threads.formula", ThreadCount.Formula.ERIPERF,
                 "eriperf, or c2me for the stricter formula of the original mod");
@@ -69,7 +87,7 @@ public final class Settings {
                 "Seconds without any finished step before the last events are logged");
         int buffer = (int) config.getLong("counters.eventBuffer", 256, 16, 65536, "Last events kept in memory");
 
-        return new Settings(ThreadCount.compute(count, formula, machine), disabled, debug,
+        return new Settings(ThreadCount.compute(count, formula, machine), offSwitches, disabled, debug,
                 counters && !disabled.containsKey(ModModule.BASE), stall, buffer);
     }
 
@@ -86,6 +104,17 @@ public final class Settings {
 
     public ThreadCount threads() {
         return threads;
+    }
+
+    /** False for a mixin whose own switch is off ({@code mixin.<module>.<group>.Name}). */
+    public boolean mixinEnabled(String mixinClassName) {
+        String name = mixinClassName.toLowerCase(Locale.ROOT);
+        for (String off : offSwitches) {
+            if (name.contains(".mixin." + off)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public boolean enabled(ModModule module) {
@@ -131,6 +160,7 @@ public final class Settings {
                 if (mod.getModProperties().get(INCOMPATIBLE_PROPERTY) instanceof List<?> keys) {
                     keys.forEach(key -> turnedOff.put(String.valueOf(key), mod.getModId()));
                 }
+                KNOWN_INCOMPATIBLE.getOrDefault(mod.getModId(), List.of()).forEach(key -> turnedOff.put(key, mod.getModId()));
             });
             return turnedOff;
         }

@@ -12,7 +12,11 @@
     "optsmath.MixinPerlinNoise",
     "optsworldgengeneral.MixinPositionalRandomFactory",
     "optsworldgengeneral.MixinRedirectLegacyRandom",
-    "optsworldgengeneral.MixinRedirectLegacyRandomStatic"
+    "optsworldgengeneral.MixinRedirectLegacyRandomStatic",
+    "optsworldgenvanilla.FluidStatusAccessor",
+    "optsworldgenvanilla.aquifer.MixinNoiseBasedAquifer",
+    "optsworldgenvanilla.aquifer.MixinNoiseBasedChunkGenerator",
+    "optsworldgenvanilla.theendbiomecache.MixinTheEndBiomeSource"
   ],
   "injectors": {"defaultRequire": 1}
 }

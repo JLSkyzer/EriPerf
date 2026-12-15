@@ -1,5 +1,6 @@
 package fr.eriniumgroup.eriperf;
 
+import fr.eriniumgroup.eriperf.base.AppliedMixins;
 import fr.eriniumgroup.eriperf.base.ModModule;
 import fr.eriniumgroup.eriperf.base.Settings;
 import org.objectweb.asm.tree.ClassNode;
@@ -21,11 +22,15 @@ public final class MixinPlugin implements IMixinConfigPlugin {
             return false;
         }
         Settings settings = Settings.get();
-        if (!settings.enabled(ModModule.ofMixin(mixinClassName))) {
+        if (!settings.enabled(ModModule.ofMixin(mixinClassName)) || !settings.mixinEnabled(mixinClassName)) {
             return false;
         }
         // Sans compteurs, le chronométrage des étapes n'a rien à alimenter.
-        return settings.counters() || !mixinClassName.endsWith(".MixinChunkStatus");
+        boolean apply = settings.counters() || !mixinClassName.endsWith(".MixinChunkStatus");
+        if (apply) {
+            AppliedMixins.INSTANCE.enabled(mixinClassName);
+        }
+        return apply;
     }
 
     @Override
@@ -56,5 +61,6 @@ public final class MixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        AppliedMixins.INSTANCE.applied(mixinClassName);
     }
 }
