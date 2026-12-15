@@ -529,6 +529,11 @@ public final class BenchMod {
         line.addProperty("chunksEcrits", measure.written());
         line.addProperty("chunksAuDela", measure.beyondTarget());
         List<String> reasons = measure.rejections(runState, drained);
+        String foreign = Measure.foreignLoad(line.get("chargeSysteme").getAsDouble(),
+                line.get("chargeJvm").getAsDouble(), solo);
+        if (foreign != null && phases.get(phaseIndex).measured()) {
+            reasons.add(foreign);
+        }
         if (solo && phases.get(phaseIndex).measured() && fps.images() == 0) {
             reasons.add("aucune image comptée");
         }

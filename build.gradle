@@ -49,6 +49,11 @@ minecraft {
                 [mode: 'gen', tag: 'gen', window: '800', snapshot: 'FULL', order: '', dimension: 'overworld', id: 'manuel'].each { key, fallback ->
                     property "bench.${key}", System.getenv("BENCH_${key.toUpperCase()}") ?: fallback
                 }
+                // Réglages du mod pour une mesure : BENCH_ERIPERF="optsmath.enabled=false,optsallocs.enabled=false".
+                (System.getenv('BENCH_ERIPERF') ?: '').tokenize(',').each { pair ->
+                    def (key, value) = pair.tokenize('=')
+                    property "eriperf.config.${key.trim()}", value.trim()
+                }
                 // Monde de référence : le jeu seul, mod désactivé (tools/check-world.ps1).
                 if (System.getenv('BENCH_WITHOUT_MOD') == 'true') {
                     property 'eriperf.disabled', 'true'

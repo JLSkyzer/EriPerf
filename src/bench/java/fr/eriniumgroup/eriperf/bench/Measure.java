@@ -11,6 +11,23 @@ import java.util.Set;
  * Les étapes de génération sont données par leur rang, ce qui permet de tester sans le jeu.
  */
 final class Measure {
+    /**
+     * Écart toléré entre la charge de la machine et celle du jeu, en part de tous les cœurs. Mesuré du 13 au 15/12 :
+     * sans perturbation, 2 à 3 % sur serveur dédié et 6 à 7 % en solo ; les séries lentes en avaient davantage (en
+     * solo, 11 % pour 8 % de débit en moins).
+     */
+    private static final double FOREIGN_LIMIT_SERVER = 0.06;
+    private static final double FOREIGN_LIMIT_SOLO = 0.085;
+
+    /** Motif de rejet d'une passe perturbée par autre chose que le jeu, ou {@code null}. */
+    static String foreignLoad(double systemLoad, double jvmLoad, boolean solo) {
+        double foreign = systemLoad - jvmLoad;
+        if (systemLoad < 0 || jvmLoad < 0 || foreign <= (solo ? FOREIGN_LIMIT_SOLO : FOREIGN_LIMIT_SERVER)) {
+            return null;
+        }
+        return "charge extérieure au jeu : " + Math.round(foreign * 100) + " % de la machine";
+    }
+
     private final Order.Rect rect;
     private final boolean generation;
     private final boolean measured;
