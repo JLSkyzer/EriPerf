@@ -16,7 +16,14 @@
     "optsworldgenvanilla.FluidStatusAccessor",
     "optsworldgenvanilla.aquifer.MixinNoiseBasedAquifer",
     "optsworldgenvanilla.aquifer.MixinNoiseBasedChunkGenerator",
-    "optsworldgenvanilla.theendbiomecache.MixinTheEndBiomeSource"
+    "optsworldgenvanilla.theendbiomecache.MixinTheEndBiomeSource",
+    "optsallocs.MixinResourceLocation",
+    "optsallocs.nbt.MixinCompoundTag",
+    "optsallocs.nbt.MixinListTag",
+    "optsallocs.noise.MixinMaterialRuleList",
+    "optsallocs.pooling.MixinOreFeature",
+    "optsallocs.surfacebuilder.MixinSequenceRule",
+    "optsallocs.surfacebuilder.MixinSurfaceContext"
   ],
   "injectors": {"defaultRequire": 1}
 }

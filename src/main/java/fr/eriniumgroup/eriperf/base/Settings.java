@@ -24,7 +24,10 @@ public final class Settings {
 
     /** Installed mods that ask for one of our switches to be off, as C2ME does ({@code incompatibleMod}). */
     private static final Map<String, List<String>> KNOWN_INCOMPATIBLE = Map.of(
-            "cavetweaks", List.of("optsworldgenvanilla.optimizeAquifer"));
+            "cavetweaks", List.of("optsworldgenvanilla.optimizeAquifer"),
+            "lithium", List.of("optsallocs.fastNbtMaps"),
+            "canary", List.of("optsallocs.fastNbtMaps"),
+            "radium", List.of("optsallocs.fastNbtMaps"));
 
     private final ThreadCount threads;
     private final Set<String> offSwitches;
@@ -77,6 +80,11 @@ public final class Settings {
         if (!config.getBoolean("optsworldgenvanilla.useEndBiomeCache", true,
                 "Remember The End's biomes per column; turn off if a datapack makes them depend on the height")) {
             offSwitches.add("optsworldgenvanilla.theendbiomecache.");
+        }
+
+        if (!config.getBoolean("optsallocs.fastNbtMaps", true,
+                "NBT compounds and lists on fastutil collections; turned off by the Lithium ports, which do the same")) {
+            offSwitches.add("optsallocs.nbt.");
         }
 
         long count = config.getLong("threads.count", 0, 0, 256, "Worker threads; 0 lets threads.formula decide");

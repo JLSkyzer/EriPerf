@@ -28,6 +28,7 @@ configurations {
 minecraft {
     mappings channel: 'official', version: minecraft_version
     copyIdeResources = true
+    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
     runs {
         configureEach {
             property 'forge.logging.console.level', 'info'
