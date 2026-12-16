@@ -37,10 +37,15 @@ public final class Settings {
     private final int stallSeconds;
     private final int eventBuffer;
     private final boolean enforceSafeWorldRandomAccess;
+    private final long chunkDataCacheSoftLimit;
+    private final long chunkDataCacheLimit;
+    private final int chunkStreamVersion;
+    private final boolean hideSyncDiskWrites;
 
     private Settings(ThreadCount threads, Set<String> offSwitches, Map<ModModule, String> disabled,
                      Set<ModModule> debug, boolean counters, int stallSeconds, int eventBuffer,
-                     boolean enforceSafeWorldRandomAccess) {
+                     boolean enforceSafeWorldRandomAccess, long chunkDataCacheSoftLimit, long chunkDataCacheLimit,
+                     int chunkStreamVersion, boolean hideSyncDiskWrites) {
         this.threads = threads;
         this.offSwitches = offSwitches;
         this.disabled = disabled;
@@ -49,6 +54,10 @@ public final class Settings {
         this.stallSeconds = stallSeconds;
         this.eventBuffer = eventBuffer;
         this.enforceSafeWorldRandomAccess = enforceSafeWorldRandomAccess;
+        this.chunkDataCacheSoftLimit = chunkDataCacheSoftLimit;
+        this.chunkDataCacheLimit = chunkDataCacheLimit;
+        this.chunkStreamVersion = chunkStreamVersion;
+        this.hideSyncDiskWrites = hideSyncDiskWrites;
     }
 
     public static Settings get() {
@@ -57,13 +66,21 @@ public final class Settings {
 
     /** Reads every key: the ones that are not read would be removed from the file. */
     public static Settings read(ConfigFile config, ThreadCount.Machine machine) {
+        long count = config.getLong("threads.count", 0, 0, 256, "Worker threads; 0 lets threads.formula decide");
+        ThreadCount.Formula formula = config.getEnum("threads.formula", ThreadCount.Formula.ERIPERF,
+                "eriperf, or c2me for the stricter formula of the original mod");
+        ThreadCount threads = ThreadCount.compute(count, formula, machine);
+
         Map<ModModule, String> disabled = new EnumMap<>(ModModule.class);
         Set<ModModule> debug = EnumSet.noneOf(ModModule.class);
         for (ModModule module : ModModule.values()) {
             String key = module.key + ".enabled";
-            if (!config.getBoolean(key, true, comment(module))) {
+            // C2ME replaces the storage thread only with at least two worker threads (ioSystem.replaceImpl).
+            boolean fewThreads = module == ModModule.REWRITES_CHUNKIO && threads.threads() < 2;
+            if (!config.getBoolean(key, !fewThreads, comment(module))) {
                 String mod = config.disabledBy(key);
-                disabled.put(module, mod == null ? "config" : "turned off by " + mod);
+                disabled.put(module, mod != null ? "turned off by " + mod
+                        : fewThreads ? "fewer than 2 worker threads" : "config");
             }
             if (config.getBoolean("log." + module.key, false, "Detailed log of " + module.id)) {
                 debug.add(module);
@@ -90,9 +107,6 @@ public final class Settings {
             offSwitches.add("optsallocs.nbt.");
         }
 
-        long count = config.getLong("threads.count", 0, 0, 256, "Worker threads; 0 lets threads.formula decide");
-        ThreadCount.Formula formula = config.getEnum("threads.formula", ThreadCount.Formula.ERIPERF,
-                "eriperf, or c2me for the stricter formula of the original mod");
         boolean counters = config.getBoolean("counters.enabled", true, "Chunk counters and stall watchdog");
         int stall = (int) config.getLong("counters.stallSeconds", 30, 5, 3600,
                 "Seconds without any finished step before the last events are logged");
@@ -102,8 +116,27 @@ public final class Settings {
                 "A server world's random generator used from another thread: crash (true) or only log it (false). "
                         + "Finds mods that draw from it off the server thread; turn off if one does and you cannot remove it");
 
-        return new Settings(ThreadCount.compute(count, formula, machine), offSwitches, disabled, debug,
-                counters && !disabled.containsKey(ModModule.BASE), stall, buffer, enforceRandom);
+        long softLimit = config.getLong("optschunkio.chunkDataCacheSoftLimit", 8192, 1, Long.MAX_VALUE,
+                "Soft limit for the game's own chunk writer's cache of data waiting to be written (used when "
+                        + "rewriteschunkio is off)");
+        long hardLimit = config.getLong("optschunkio.chunkDataCacheLimit", 32678, 1, Long.MAX_VALUE,
+                "Hard limit for that cache: past it, writes to disk are forced");
+        int streamVersion = (int) config.getLong("optschunkio.chunkStreamVersion", -1, -1, 3,
+                "Compression of newly saved chunks: -1 the game's (zlib), 1 gzip, 2 zlib, 3 none (fastest, more disk). "
+                        + "Chunks already saved stay readable");
+        if (streamVersion == -1) {
+            offSwitches.add("optschunkio.compression.");
+        }
+        boolean hideSync = config.getBoolean("optschunkio.hideSyncDiskWrites", false,
+                "Ignore sync-chunk-writes of server.properties, as C2ME does. Faster, but a power cut or system crash "
+                        + "can then corrupt the region files; leave off unless the disk is slow");
+        if (!hideSync) {
+            offSwitches.add("optschunkio.sync.");
+        }
+
+        return new Settings(threads, offSwitches, disabled, debug,
+                counters && !disabled.containsKey(ModModule.BASE), stall, buffer, enforceRandom, softLimit, hardLimit,
+                streamVersion, hideSync);
     }
 
     private static String comment(ModModule module) {
@@ -119,11 +152,31 @@ public final class Settings {
             case FIXES_WORLDGEN_THREADING_ISSUES -> "Thread safety fixes for structures and world random access during generation";
             case FIXES_WORLDGEN_VANILLA_BUGS -> "Fixes a vanilla bug: structure references need one more ring of chunks at structure_starts. "
                     + "This changes which chunks get loaded, so the world is not identical to the game's";
+            case REWRITES_CHUNKIO -> "Replaces the game's chunk reader and writer by one thread of its own, with the same files. "
+                    + "On by default only with at least 2 worker threads";
+            case OPTS_CHUNKIO -> "Chunk compression choice, optional unsynchronized writes, cap on the writer's cache";
         };
     }
 
     public boolean enforceSafeWorldRandomAccess() {
         return enforceSafeWorldRandomAccess;
+    }
+
+    public long chunkDataCacheSoftLimit() {
+        return chunkDataCacheSoftLimit;
+    }
+
+    public long chunkDataCacheLimit() {
+        return chunkDataCacheLimit;
+    }
+
+    /** -1 for the game's own, else the id of a {@code RegionFileVersion}. */
+    public int chunkStreamVersion() {
+        return chunkStreamVersion;
+    }
+
+    public boolean hideSyncDiskWrites() {
+        return hideSyncDiskWrites;
     }
 
     public ThreadCount threads() {

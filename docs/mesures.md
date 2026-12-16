@@ -279,6 +279,79 @@ plus lent que le cas complet, ce qui montre le bruit de la mesure plutôt qu'un 
 vérifications de fil, structures synchronisées) ne rapporte rien à un seul fil : il se justifie quand la génération
 sera parallèle (E4 et suivants).
 
+## E4 : disque, aller-retour, arrêt brutal et coût de `rewrites-chunkio` et `opts-chunkio` (16/12/2026)
+
+Mod d'E4 : `rewrites-chunkio` (fil de stockage de C2ME, remplace `IOWorker` pour le stockage des chunks, des entités
+et des points d'intérêt) et `opts-chunkio` (compression, écriture synchrone, plafond de cache ; coupés par défaut sauf
+le plafond de cache). Mini PC, Forge 47.4.23, Java 17.0.21, serveur dédié, `-Xmx8G`, essais de mesure seuls sur la
+machine (verrou sensible). Un seul fil de génération travaille encore à la fois : le fil de stockage ne gagne rien
+avant le calcul parallèle des étapes suivantes, ce qui est mesuré ici est donc son **coût**.
+
+**Serveur Forge de production** (jar construit ; 3 dimensions, 9 fils de stockage : chunks, entités et points
+d'intérêt de chaque dimension) : **46 Mixins sur 57 appliqués**, tous ceux d'E4 compris (`rewriteschunkio` : six,
+`optschunkio.cache.MixinIOWorker` : un) ; les deux Mixins de compression et d'écriture synchrone sont coupés par
+défaut et ne sont donc pas appliqués. Aucune ligne grave dans aucun essai ci-dessous.
+
+- **Aller-retour contre le jeu** (monde A fait par le jeu seul ; B relu et complété avec le mod, C relu et complété
+  par le jeu seul, D et E relus une seconde fois) : aucun fichier de région illisible, aucune ligne grave.
+  Les mondes B et C diffèrent de 119 chunks, D et E de 89, surtout des entités et des ticks ; deux lancements du
+  **jeu seul** depuis le même départ diffèrent de 116 chunks (`bruit`). Les écarts du mod sont donc dans le bruit
+  du jeu, mais ce n'est pas une preuve d'égalité exacte.
+- **Aller-retour déterministe** (`RealWorldRoundTripTest`, sur le monde A, 6 654 chunks dans 7 dossiers de région) :
+  chaque chunk lu par le fil de stockage est égal (NBT) à celui du lecteur de région du jeu ; réécrit par un second
+  fil de stockage, vidé, puis relu, il l'est encore. Rejoué avec le jar corrigé après relecture : réussi.
+- **Arrêt brutal** (processus tué en cours de génération, monde de départ A, puis redémarrage et relecture) : 7 cas,
+  5 avec le mod et 2 témoins avec le jeu seul, arrêtés à des instants échelonnés (de 0 à 952 chunks écrits en plus).
+  **0 fichier illisible, 0 ligne grave** à l'arrêt comme après le redémarrage, dans les 7 cas.
+
+  | Cas | Chunks écrits en plus | Chunks de A perdus | Chunks de A altérés |
+  |---|---|---|---|
+  | Mod 1 · 2 | 0 · 15 | 0 · 0 | 0 · 0 |
+  | Mod 3 · 4 · 5 | 418 · 927 · 930 | 4 · 8 · 3 | 621 · 613 · 623 |
+  | Jeu seul 6 · 7 | 14 · 952 | 0 · 7 | 0 · 620 |
+
+  Quelques chunks du monde de départ sont perdus ou altérés après un arrêt brutal **avec le jeu seul aussi**
+  (7 et 620 sur le témoin 7) : la génération réécrit les chunks de bordure des voisins et le processus meurt entre
+  deux écritures. Le mod ne fait pas pire que le jeu sur ce point, sans qu'on puisse affirmer qu'il fasse mieux ou
+  pareil à l'unité près (7 cas seulement).
+- **Options** (copie du monde A, un lancement chacune) : `rewriteschunkio.enabled=false`, `chunkStreamVersion=1`
+  (gzip : les nouveaux chunks sont écrits en gzip, les anciens restent en zlib), `chunkStreamVersion=3` (sans
+  compression), `hideSyncDiskWrites=true`, plafonds de cache réduits avec `rewriteschunkio.enabled=false` : cinq
+  essais, 0 ligne grave, 0 fichier illisible.
+- **Monde** : `tools/check-world.ps1`, trois dimensions, avant les décorations (`CARVERS`) et terminé (`FULL`),
+  `fixes-worldgen-vanilla-bugs` coupé comme au contrôle d'E3 (le seul module d'E3 qui change le monde, voir plus haut)
+  contre les mêmes références sans le mod : **6 cas sur 6 conformes** (bruit connu entre références).
+
+**Coût** : le mod avec `rewriteschunkio` et `optschunkio` coupés (« sans ») contre le mod aux réglages par défaut
+(« avec »). Trois lancements par cas, 22 368 chunks générés et 44 736 relus par lancement ; charge extérieure
+maximale 7 % en génération et 6 % au rechargement. Deux passes ont dépassé le seuil de rejet (une en génération « sans »,
+une au rechargement « avec ») : elles sont incluses dans le total de leur lancement, et le sens ne change pas si on les
+écarte. Des passes isolées ont été interrompues par la charge d'autres sessions du mini PC et les lancements manquants
+ont été rejoués plus tard ; l'ordre des cas n'est donc pas strictement tourné d'une manche à l'autre.
+
+| Génération | Sans | Avec | Écart |
+|---|---|---|---|
+| chunks/s, un nombre par lancement | 43,1 · 41,3 · 42,6 | 43,3 · 43,1 · 42,6 | +1,6 % |
+| Moyenne | 42,3 | 43,0 | |
+| CPU par chunk (ms), moyenne | 86,5 | 82,5 | -4,5 % |
+
+| Rechargement | Sans | Avec | Écart |
+|---|---|---|---|
+| chunks/s, un nombre par lancement | 386,2 · 395,8 · 400,1 | 376,3 · 367,1 · 369,7 | **-5,9 %** |
+| Moyenne | 394,1 | 371,0 | |
+| CPU par chunk (ms), moyenne | 2,3 | 2,3 | +0,6 % |
+
+**Génération : pas de coût mesurable** (+1,6 % de débit, plages qui se recouvrent, le CPU par chunk plus bas de 4,5 %
+est plutôt le bruit que l'effet du module : le fil de stockage ne s'exécute pas dans les fils de génération mesurés).
+**Rechargement : environ 6 % plus lent**, plages qui ne se recouvrent pas (386–400 contre 367–376 chunks/s), alors que
+le CPU par chunk des fils de génération ne bouge pas. Le coût n'est donc pas du calcul dans ces fils : il tient au
+passage des lectures par le fil de stockage (file d'attente, réveil, copie des données en attente) au lieu de
+l'`IOWorker` du jeu. **La cause n'est pas isolée** : le cas « avec » active les deux modules, et aucun lancement
+n'a coupé `rewriteschunkio` seul. Au rechargement `opts-chunkio` n'agit pas par défaut (écriture et compression coupées,
+le plafond ne concerne que l'écriture), ce qui désigne `rewriteschunkio`, sans l'avoir mesuré. Un coût de lecture sur un seul fil
+de génération est attendu : la remise vient quand plusieurs fils lisent et écrivent en même temps, ce que ce banc
+ne produit pas encore.
+
 ## Pas encore mesuré
 
 Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures.

@@ -55,7 +55,16 @@
     "fixesworldgenthreadingissues.threading.MixinStructureStart",
     "fixesworldgenthreadingissues.threading.MixinStructureTemplate",
     "fixesworldgenthreadingissues.threading.MixinTemplatePalette",
-    "fixesworldgenvanillabugs.MixinChunkStatus"
+    "fixesworldgenvanillabugs.MixinChunkStatus",
+    "rewriteschunkio.MixinChunkStorage",
+    "rewriteschunkio.MixinEntityStorage",
+    "rewriteschunkio.MixinIOWorker",
+    "rewriteschunkio.MixinSectionStorage",
+    "rewriteschunkio.RegionFileAccess",
+    "rewriteschunkio.RegionFileStorageAccess",
+    "optschunkio.cache.MixinIOWorker",
+    "optschunkio.compression.MixinRegionFile",
+    "optschunkio.sync.MixinRegionFileStorage"
   ],
   "injectors": {"defaultRequire": 1}
 }

@@ -12,7 +12,8 @@ En construction. Sont portés : le socle de C2ME (configuration, interrupteurs p
 compteurs, commande `/eriperf`) et ses quatre modules d'optimisation sans parallélisme (`opts-math`,
 `opts-worldgen-general`, `opts-worldgen-vanilla`, `opts-allocs`) et ses quatre modules de correctifs
 (`fixes-chunkio-threading-issues`, `fixes-general-threading-issues`, `fixes-worldgen-threading-issues`,
-`fixes-worldgen-vanilla-bugs`), qui protègent le code du jeu contre les accès depuis plusieurs fils. Le monde généré
+`fixes-worldgen-vanilla-bugs`), qui protègent le code du jeu contre les accès depuis plusieurs fils, et les deux modules
+du disque (`rewrites-chunkio` : un fil de stockage qui remplace l'écrivain du jeu ; `opts-chunkio`). Le monde généré
 est le même qu'avec le jeu seul (trois dimensions comparées), sauf avec `fixes-worldgen-vanilla-bugs` (voir
 `docs/mesures.md`). Gain mesuré, un mini PC, serveur dédié : génération environ +8 % de chunks par seconde, CPU
 par chunk -4 % ; il vient presque entièrement de `opts-allocs`. Détails et réserves : `docs/mesures.md`. Ce qui diffère
@@ -53,6 +54,11 @@ commentaire donne la valeur par défaut.
 | `optsmath.enabled`, `optsworldgengeneral.enabled`, `optsworldgenvanilla.enabled`, `optsallocs.enabled` | `true` | Un module d'optimisation |
 | `fixeschunkiothreadingissues.enabled`, `fixesgeneralthreadingissues.enabled`, `fixesworldgenthreadingissues.enabled`, `fixesworldgenvanillabugs.enabled` | `true` | Un module de correctifs ; le dernier change la portée de génération des chunks (`structure_starts`) |
 | `fixesworldgenthreadingissues.enforceSafeWorldRandomAccess` | `true` | Fait planter tout accès au hasard de `ServerLevel` depuis un autre fil que celui du serveur ; à couper si un autre mod le fait |
+| `rewriteschunkio.enabled` | `true` avec au moins 2 fils de calcul, sinon `false` | Remplace le lecteur et l'écrivain de chunks du jeu par un fil de stockage ; mêmes fichiers de région |
+| `optschunkio.enabled` | `true` | Compression au choix, plafond du cache de l'écrivain du jeu |
+| `optschunkio.chunkStreamVersion` | `-1` | Compression des chunks écrits : `-1` celle du jeu, `1` gzip, `2` zlib, `3` aucune |
+| `optschunkio.hideSyncDiskWrites` | `false` | `true` ignore `sync-chunk-writes` comme C2ME ; plus rapide, mais une coupure de courant peut abîmer les fichiers |
+| `optschunkio.chunkDataCacheSoftLimit`, `optschunkio.chunkDataCacheLimit` | `8192`, `32678` | Plafonds du cache de l'écrivain du jeu (utilisé quand `rewriteschunkio` est coupé) |
 | `optsworldgenvanilla.optimizeAquifer` | `true` | Calcul des nappes réécrit ; coupé tout seul avec `cavetweaks` |
 | `optsworldgenvanilla.useEndBiomeCache` | `true` | Cache des biomes de l'End ; à couper si un datapack les fait dépendre de la hauteur |
 | `optsallocs.fastNbtMaps` | `true` | Étiquettes NBT sur des collections fastutil ; coupé tout seul avec `lithium`, `canary` ou `radium` |

@@ -23,13 +23,17 @@ class SettingsTest {
     Path dir;
 
     private Settings read(String toml, Map<String, String> turnedOffBy) throws IOException {
+        return read(toml, turnedOffBy, new ThreadCount.Machine(16, 8, false, true));
+    }
+
+    private Settings read(String toml, Map<String, String> turnedOffBy, ThreadCount.Machine machine) throws IOException {
         Path file = dir.resolve("eriperf.toml");
         if (toml != null) {
             Files.writeString(file, toml);
         }
         ConfigFile config = ConfigFile.open(file, key -> null, turnedOffBy, message -> {
         });
-        return Settings.read(config, new ThreadCount.Machine(16, 8, false, true));
+        return Settings.read(config, machine);
     }
 
     @Test
@@ -72,6 +76,53 @@ class SettingsTest {
         assertTrue(read(null, Map.of()).enforceSafeWorldRandomAccess());
         assertFalse(read("version = 1\n[fixesworldgenthreadingissues]\nenforceSafeWorldRandomAccess = false\n",
                 Map.of()).enforceSafeWorldRandomAccess());
+    }
+
+    @Test
+    void theDiskModulesStartWithC2MEsValuesAndTheGamesOwnSynchronousWrites() throws IOException {
+        Settings settings = read(null, Map.of());
+
+        assertTrue(settings.enabled(ModModule.REWRITES_CHUNKIO));
+        assertTrue(settings.enabled(ModModule.OPTS_CHUNKIO));
+        assertEquals(8192, settings.chunkDataCacheSoftLimit());
+        assertEquals(32678, settings.chunkDataCacheLimit());
+        assertEquals(-1, settings.chunkStreamVersion());
+        assertFalse(settings.hideSyncDiskWrites());
+        assertFalse(settings.mixinEnabled("fr.eriniumgroup.eriperf.mixin.optschunkio.compression.MixinRegionFile"));
+        assertFalse(settings.mixinEnabled("fr.eriniumgroup.eriperf.mixin.optschunkio.sync.MixinRegionFileStorage"));
+        assertTrue(settings.mixinEnabled("fr.eriniumgroup.eriperf.mixin.optschunkio.cache.MixinIOWorker"));
+    }
+
+    @Test
+    void aCompressionOrAFlagOfTheDiskModuleTurnsItsMixinOn() throws IOException {
+        Settings settings = read("version = 1\n[optschunkio]\nchunkStreamVersion = 3\nhideSyncDiskWrites = true\n"
+                + "chunkDataCacheSoftLimit = 100\nchunkDataCacheLimit = 200\n", Map.of());
+
+        assertEquals(3, settings.chunkStreamVersion());
+        assertTrue(settings.hideSyncDiskWrites());
+        assertEquals(100, settings.chunkDataCacheSoftLimit());
+        assertEquals(200, settings.chunkDataCacheLimit());
+        assertTrue(settings.mixinEnabled("fr.eriniumgroup.eriperf.mixin.optschunkio.compression.MixinRegionFile"));
+        assertTrue(settings.mixinEnabled("fr.eriniumgroup.eriperf.mixin.optschunkio.sync.MixinRegionFileStorage"));
+    }
+
+    @Test
+    void anUnknownCompressionNumberIsIgnored() throws IOException {
+        assertEquals(-1, read("version = 1\n[optschunkio]\nchunkStreamVersion = 9\n", Map.of()).chunkStreamVersion());
+    }
+
+    @Test
+    void theStorageThreadReplacementNeedsTwoWorkerThreadsUnlessAskedFor() throws IOException {
+        ThreadCount.Machine small = new ThreadCount.Machine(2, 1, false, true);
+
+        Settings byDefault = read(null, Map.of(), small);
+        Settings asked = read("version = 1\n[rewriteschunkio]\nenabled = true\n", Map.of(), small);
+
+        assertEquals(1, byDefault.threads().threads());
+        assertFalse(byDefault.enabled(ModModule.REWRITES_CHUNKIO));
+        assertEquals("fewer than 2 worker threads", byDefault.disabledReason(ModModule.REWRITES_CHUNKIO));
+        assertTrue(byDefault.enabled(ModModule.OPTS_CHUNKIO));
+        assertTrue(asked.enabled(ModModule.REWRITES_CHUNKIO));
     }
 
     @Test

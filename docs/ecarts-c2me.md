@@ -133,3 +133,70 @@ Ces changements sont ceux de C2ME ; ils n'altèrent pas le monde généré, mais
 - **Temple du désert** : le tableau de drapeaux est écrit par `set`, C2ME utilise `compareAndSet(index, false, valeur)` ;
   équivalent à un seul fil.
 - **`CheckedThreadLocalRandom`** : le `fillInStackTrace` neutre de C2ME n'est pas repris, pas plus que le SMAP.
+
+## E4 : rewrites-chunkio, opts-chunkio
+
+`rewrites-chunkio` remplace le lecteur et l'écrivain de chunks du jeu (`IOWorker`) par un fil de stockage à lui ;
+`opts-chunkio` choisit la compression, peut cacher l'écriture synchrone et plafonne le cache de l'écrivain du jeu.
+Les fichiers de région gardent leur format : un monde écrit avec le mod se relit sans lui, et inversement.
+
+### Pas porté
+
+| Élément de C2ME | Pourquoi pas | Coût si c'est faux |
+|---|---|---|
+| `IDirectStorage` (écrire des octets déjà sérialisés) | Utilisé seulement par `threading-chunkio` et `rewrites-chunk-serializer` (étapes E5 et E9). Le fil de stockage sait déjà écrire des octets ; l'interface viendra avec eux. | Aucun avant E5 |
+| Dépendance `asyncutil` (`Either`) | Licence non vérifiée (spec §10) : l'`Either` de Mojang, déjà dans le jeu, la remplace. | Aucun |
+| `needsBlending` redéfini pour appeler `super` | Sans effet. | Aucun |
+| Champ `world` caché dans les trois Mixins de création | Jamais lu. | Aucun |
+
+### Porté autrement ou corrigé
+
+- **Écriture synchrone (`sync-chunk-writes`)** : C2ME la coupe toujours, par une propriété système. Ici le jeu garde la sienne
+  par défaut ; `optschunkio.hideSyncDiskWrites = true` la coupe comme C2ME. Le cahier des charges demande un arrêt brutal sans
+  perte (§9.2). Un arrêt du processus ne perd pas de données déjà confiées au système ; une coupure de courant le peut si
+  l'écriture n'est pas synchrone. Coût si c'est faux : un peu de latence sur le fil de stockage.
+- **Lecture après écriture** : chez C2ME les écritures et les lectures sont dans deux files, et une lecture pouvait être
+  traitée avant une écriture de la même chunk postée avant elle (par le même appelant) : elle répondait avec l'ancienne
+  donnée. Trouvé par un essai à quatre fils ; le fil de stockage reprend maintenant les écritures en attente avant chaque lecture.
+- **Fermeture** : l'attente active du fil de stockage ne regardait pas la fermeture et dormait par `parkNanos(10 µs)`, que Windows
+  arrondit à plus d'une milliseconde : un essai a attendu plus de 50 secondes à la fermeture, et chaque requête après un temps
+  mort attendait la fin du petit somme. Le fil vérifie maintenant la fermeture à chaque tour et est réveillé par `unpark`.
+- **`close()` attend** : chez C2ME `close()` rend la main tout de suite, sans attendre l'écriture des chunks en attente
+  (le fil est un démon : l'arrêt du jeu pouvait le couper avant la fin). Ici `close()` attend, comme celui du jeu.
+- **`synchronize(flush)`** respecte son paramètre (C2ME force toujours la synchronisation des fichiers).
+- **Erreurs de lecture** : l'erreur d'entrée-sortie est rendue telle quelle, comme celle du jeu (C2ME la rendait enveloppée).
+- **Lecture d'un chunk encore en attente** : le tag rendu est une copie, comme celle de l'écrivain du jeu. Chez C2ME c'est
+  l'instance mise en cache : le jeu la modifie (`ChunkStorage.upgradeChunkTag`) pendant qu'un fil de calcul la sérialise, ce qui peut
+  donner une `ConcurrentModificationException` et un chunk non écrit (trouvé à la relecture du code ; test
+  `editingTheTagGivenByAReadChangesNeitherTheNextReadNorTheFile`).
+- **Fil de stockage mort** : une `Error` dans la boucle ferme le fil proprement (journal, fichiers fermés, `close()` rend la main) au lieu
+  de bloquer l'arrêt du serveur pour toujours.
+- **Effacement en échec** : le chunk reste marqué effacé dans le cache (une lecture ne ressuscite pas l'ancien) ; pas de nouvel essai.
+- **Réglages** : `rewriteschunkio.enabled` est vrai par défaut avec au moins deux fils de calcul (c'est le `ioSystem.replaceImpl`
+  de C2ME) ; le nombre de fils suit la formule d'EriPerf, et non celle de C2ME. `optschunkio.chunkDataCacheLimit` garde la valeur
+  32678 de C2ME (probablement 32768 voulu ; non changé).
+- **Nom des cibles** : `IOWorker`, `RegionFileStorage`, `RegionFile`, `RegionFileVersion`. Le constructeur de `RegionFileStorage` et la
+  classe `IOWorker$PendingStore` sont rendus publics par le fichier d'accès.
+- **Plafond du cache** : il vise une lambda du jeu (la tâche de l'écrivain), qui n'a pas de nom dans les correspondances : le Mixin
+  donne son nom de développement et son nom du jeu livré.
+
+### Repris de C2ME, visible même à un seul fil
+
+- Le fil de stockage écrit les chunks en retard sur la demande : une lecture est servie depuis la mémoire, mais un autre programme qui lirait
+  les fichiers pendant ce temps verrait l'ancienne version. Le jeu seul a le même retard avec son écrivain.
+- `store` rend un futur déjà terminé : il ne dit pas que la donnée est sur disque (le jeu seul : si). `synchronize` le garantit.
+- En cas d'erreur d'écriture, le chunk reste servi depuis la mémoire sans être réécrit (« TODO error retry » chez C2ME).
+- Une écriture qui échoue (disque plein, erreur d'entrée-sortie) est journalisée et le chunk n'est pas réécrit, comme chez le jeu seul.
+- `optschunkio.chunkDataCacheSoftLimit` / `chunkDataCacheLimit` ne bornent que l'écrivain du jeu (`rewriteschunkio` coupé) : avec le fil de
+  stockage, la mémoire des écritures en attente n'est pas plafonnée (chez C2ME non plus). Les valeurs ne sont pas contrôlées l'une par
+  rapport à l'autre : avec `chunkDataCacheLimit` < `chunkDataCacheSoftLimit` l'avertissement se répète.
+- Couplage latent : le fil de stockage écrit la compression de `ChunkCompression.current()` ; le « stub » d'un chunk externe (plus de 255
+  secteurs) prend celle du `RegionFile` (Mixin `MixinRegionFile`). Les deux suivent le même réglage ; si le Mixin ne s'appliquait pas
+  avec `chunkStreamVersion` différent de -1, ces chunks deviendraient illisibles. Le rapport « mixins applied » du journal le montre.
+- Fermeture : une fois `close()` commencé, une nouvelle lecture est annulée (`CancellationException`) ; une lecture ajoutée à l'instant
+  où le fil finit de se vider peut rester sans réponse, et une écriture arrivée après la fermeture n'est pas écrite (`setChunkData` ne
+  teste pas `closing`). Le jeu n'accède plus au stockage après `close()` ; `flush()` ne teste pas `closing` non plus. Comme chez C2ME.
+- `writeFutures` est un `ObjectArraySet` : l'ajout et le retrait sont linéaires quand beaucoup d'écritures sont en attente en même temps.
+  Chez C2ME aussi ; non mesuré comme un coût ici.
+- Mesuré à l'E4 : au rechargement le mod complet (rewrites + opts, réglages par défaut) est environ 6 % plus lent qu'avec les deux modules
+  coupés (voir `mesures.md`) ; la part de `rewriteschunkio` seul n'a pas été isolée.

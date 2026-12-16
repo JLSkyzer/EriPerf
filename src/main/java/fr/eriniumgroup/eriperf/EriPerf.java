@@ -46,7 +46,7 @@ public final class EriPerf {
                     : " off (" + settings.disabledReason(module) + ")"));
         }
         return List.of(settings.threads().threads() + " worker threads (" + settings.threads().reason()
-                        + "), none created yet: the parallel modules are not ported",
+                        + "), created when first needed",
                 "Modules: " + String.join(", ", modules));
     }
 }

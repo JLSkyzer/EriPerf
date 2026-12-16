@@ -8,7 +8,8 @@ public enum ModModule {
     FIXES_CHUNKIO_THREADING_ISSUES("fixes-chunkio-threading-issues", "fixeschunkiothreadingissues"),
     FIXES_GENERAL_THREADING_ISSUES("fixes-general-threading-issues", "fixesgeneralthreadingissues"),
     FIXES_WORLDGEN_THREADING_ISSUES("fixes-worldgen-threading-issues", "fixesworldgenthreadingissues"),
-    FIXES_WORLDGEN_VANILLA_BUGS("fixes-worldgen-vanilla-bugs", "fixesworldgenvanillabugs");
+    FIXES_WORLDGEN_VANILLA_BUGS("fixes-worldgen-vanilla-bugs", "fixesworldgenvanillabugs"),
+    REWRITES_CHUNKIO("rewrites-chunkio", "rewriteschunkio"), OPTS_CHUNKIO("opts-chunkio", "optschunkio");
 
     public final String id;
     /** Config section and mixin sub-package. */
