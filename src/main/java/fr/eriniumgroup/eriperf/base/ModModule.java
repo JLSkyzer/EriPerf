@@ -4,7 +4,11 @@ package fr.eriniumgroup.eriperf.base;
 public enum ModModule {
     BASE("base", "base"), SERVER_UTILS("server-utils", "serverutils"), OPTS_MATH("opts-math", "optsmath"),
     OPTS_WORLDGEN_GENERAL("opts-worldgen-general", "optsworldgengeneral"),
-    OPTS_WORLDGEN_VANILLA("opts-worldgen-vanilla", "optsworldgenvanilla"), OPTS_ALLOCS("opts-allocs", "optsallocs");
+    OPTS_WORLDGEN_VANILLA("opts-worldgen-vanilla", "optsworldgenvanilla"), OPTS_ALLOCS("opts-allocs", "optsallocs"),
+    FIXES_CHUNKIO_THREADING_ISSUES("fixes-chunkio-threading-issues", "fixeschunkiothreadingissues"),
+    FIXES_GENERAL_THREADING_ISSUES("fixes-general-threading-issues", "fixesgeneralthreadingissues"),
+    FIXES_WORLDGEN_THREADING_ISSUES("fixes-worldgen-threading-issues", "fixesworldgenthreadingissues"),
+    FIXES_WORLDGEN_VANILLA_BUGS("fixes-worldgen-vanilla-bugs", "fixesworldgenvanillabugs");
 
     public final String id;
     /** Config section and mixin sub-package. */

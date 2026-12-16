@@ -31,4 +31,14 @@ class AppliedMixinsTest {
 
         assertEquals(List.of("mixins applied: 1 of 1 enabled (base.MixinChunkStatus)"), mixins.report());
     }
+
+    @Test
+    void namesTheFieldsMadeVolatile() {
+        AppliedMixins mixins = new AppliedMixins();
+        mixins.volatileFields(List.of("MineShaftCorridor.f_227728_"));
+        mixins.volatileFields(List.of("MineShaftCorridor.f_227728_", "SwampHutPiece.f_229949_"));
+
+        assertEquals(List.of("mixins applied: 0 of 0 enabled ()",
+                "fields made volatile: 2 (MineShaftCorridor.f_227728_, SwampHutPiece.f_229949_)"), mixins.report());
+    }
 }

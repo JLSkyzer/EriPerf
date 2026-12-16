@@ -16,9 +16,14 @@ public final class AppliedMixins {
 
     private final Set<String> enabled = new ConcurrentSkipListSet<>();
     private final Set<String> applied = new ConcurrentSkipListSet<>();
+    private final Set<String> volatileFields = new ConcurrentSkipListSet<>();
 
     public void enabled(String mixinClassName) {
         enabled.add(shortName(mixinClassName));
+    }
+
+    public void volatileFields(List<String> fields) {
+        volatileFields.addAll(fields);
     }
 
     public void applied(String mixinClassName) {
@@ -36,6 +41,9 @@ public final class AppliedMixins {
         missing.removeAll(applied);
         if (!missing.isEmpty()) {
             lines.add("mixins whose target was never loaded: " + String.join(", ", missing));
+        }
+        if (!volatileFields.isEmpty()) {
+            lines.add("fields made volatile: " + volatileFields.size() + " (" + String.join(", ", volatileFields) + ")");
         }
         return lines;
     }

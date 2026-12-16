@@ -57,6 +57,24 @@ class SettingsTest {
     }
 
     @Test
+    void theBugFixThatChangesTheWorldCanBeTurnedOffAlone() throws IOException {
+        Settings settings = read("version = 1\n[fixesworldgenvanillabugs]\nenabled = false\n", Map.of());
+
+        assertFalse(settings.enabled(ModModule.FIXES_WORLDGEN_VANILLA_BUGS));
+        assertTrue(settings.enabled(ModModule.FIXES_WORLDGEN_THREADING_ISSUES));
+        assertTrue(settings.enabled(ModModule.FIXES_GENERAL_THREADING_ISSUES));
+        assertTrue(settings.enabled(ModModule.FIXES_CHUNKIO_THREADING_ISSUES));
+        assertTrue(settings.enabled(ModModule.OPTS_MATH));
+    }
+
+    @Test
+    void offThreadAccessToTheWorldRandomCrashesUnlessTurnedOff() throws IOException {
+        assertTrue(read(null, Map.of()).enforceSafeWorldRandomAccess());
+        assertFalse(read("version = 1\n[fixesworldgenthreadingissues]\nenforceSafeWorldRandomAccess = false\n",
+                Map.of()).enforceSafeWorldRandomAccess());
+    }
+
+    @Test
     void turningBaseOffTurnsEveryModuleOff() throws IOException {
         Settings settings = read("version = 1\n[base]\nenabled = false\n", Map.of());
 

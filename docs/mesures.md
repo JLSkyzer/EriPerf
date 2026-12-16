@@ -228,6 +228,57 @@ Un seul lancement par module : ces lignes donnent un ordre de grandeur, pas une 
 Le rejet des passages perturbés par une charge extérieure (corrigé pour E2, voir le lancement écarté d'E1) a servi :
 aucun passage de génération n'a été rejeté, la charge extérieure maximale relevée est de 4 %.
 
+## E3 : monde, serveur de production et coût des quatre modules `fixes-*` (16/12/2026)
+
+Mod d'E3 : `fixes-chunkio-threading-issues`, `fixes-general-threading-issues`, `fixes-worldgen-threading-issues`,
+`fixes-worldgen-vanilla-bugs`. Mini PC, Forge 47.4.23, Java 17.0.21, serveur dédié, `-Xmx8G`, essais seuls sur la
+machine (verrou sensible). Aucun calcul n'est encore mis en parallèle : les trois premiers modules ne protègent que
+contre un partage entre fils qui n'existe pas encore.
+
+- **Serveur Forge de production** (jar construit, structures forcées dans un monde neuf : forteresse, manoir,
+  monument, igloo, cabane de sorcière, villages, avant-postes, bastion, portail en ruine, ville de l'End ; un
+  villageois et un `item_display` invoqués ; monde relu) : aucune ligne ERROR ni FATAL ; **49 Mixins sur 50
+  appliqués** ; 20 champs rendus volatils (rapport « fields made volatile: 20 », les noms de production SRG sont bien
+  trouvés). Le Mixin `MixinDataFixerType` ne s'applique pas sous Forge (la classe `Type` de DFU n'est pas
+  transformée ; cause non établie, voir `ecarts-c2me.md`) : sans effet tant qu'aucun calcul n'est parallèle. Deux
+  « Failed to place structure » de la commande d'essai, structures non identifiées, non étudiés.
+- **Monde** : `tools/check-world.ps1`, trois dimensions, avant les décorations et terminé, quatre modules actifs
+  (`vanilla-bugs` compris : « 13 chunk status ranges instead of 12 » dans les journaux) contre les références sans le
+  mod : **6 cas sur 6 conformes** (départs et références de structures : 0 chunk différent ; biomes : 0 ; blocs : le
+  bruit connu entre références). Le passage avec `vanilla-bugs` coupé seul n'a pas pu être fait (un autre
+  Minecraft tournait, code 3) et n'a pas été relancé : le passage actif étant conforme, il n'apprend rien de plus sur
+  le monde.
+
+**Changement de comportement de `vanilla-bugs`** : la table des plages de statut de chunk reçoit `STRUCTURE_STARTS`
+(13 plages au lieu de 12) : l'étape des références de structures a besoin des départs jusqu'à 8 chunks, mais la
+table du jeu s'arrête une entrée trop tôt et le dernier anneau reçoit `empty`. Conséquence : chaque portée de ticket
+grandit d'un cran et un anneau de chunks de plus est chargé autour d'une zone générée. Dans la zone comparée
+(64 × 64 chunks, trois dimensions) il n'a produit aucune différence mesurable. Il se coupe seul
+(`fixesworldgenvanillabugs.enabled`), de même que `enforceSafeWorldRandomAccess` (voir README).
+
+**Coût** : le mod avec les quatre modules coupés (« sans ») contre le mod complet (« avec »), et le mod sans seulement
+`vanilla-bugs` (« sansbugs »). Trois lancements par cas, 22 368 chunks générés et 44 736 relus par lancement, aucun
+rejeté, charge extérieure maximale 3 % (5 % au rechargement). Cœurs de génération : CPU par chunk des fils `Worker-Main`.
+
+| Génération | Sans | Sans bugs vanilla | Avec |
+|---|---|---|---|
+| chunks/s, un nombre par lancement | 43,4 · 43,2 · 44,0 | 42,3 · 42,5 · 41,9 | 42,6 · 42,8 · 43,4 |
+| Moyenne | 43,5 | 42,2 (-3,0 %) | 42,9 (-1,4 %) |
+| CPU par chunk (ms), moyenne | 85,4 | 86,9 (+1,8 %) | 86,7 (+1,5 %) |
+
+| Rechargement | Sans | Avec | Écart |
+|---|---|---|---|
+| chunks/s | 411,0 · 409,4 · 404,6 | 395,2 · 407,2 · 401,0 | -1,8 % |
+| CPU par chunk (ms), moyenne | 2,2 | 2,3 | +4,3 % |
+
+**Coût faible, de l'ordre de 1 à 2 % en génération et d'environ 2 % au rechargement, à la limite de ce que la mesure
+distingue.** Les lancements d'un même cas s'écartent de 1 à 2 % ; les plages « sans » et « avec » se recouvrent en
+génération (43,4 dans les deux) et au rechargement. Le sens est constant sur les trois lancements (CPU plus haut,
+débit plus bas) mais l'ampleur n'est pas établie. `vanilla-bugs` n'est pas en cause : le cas où il est seul coupé est
+plus lent que le cas complet, ce qui montre le bruit de la mesure plutôt qu'un effet. Le coût attendu (volatils,
+vérifications de fil, structures synchronisées) ne rapporte rien à un seul fil : il se justifie quand la génération
+sera parallèle (E4 et suivants).
+
 ## Pas encore mesuré
 
 Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures.

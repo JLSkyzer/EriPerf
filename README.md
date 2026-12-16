@@ -10,8 +10,11 @@ par eux.
 
 En construction. Sont portés : le socle de C2ME (configuration, interrupteurs par module, choix du nombre de fils,
 compteurs, commande `/eriperf`) et ses quatre modules d'optimisation sans parallélisme (`opts-math`,
-`opts-worldgen-general`, `opts-worldgen-vanilla`, `opts-allocs`). Le monde généré est le même qu'avec le jeu seul (trois
-dimensions comparées). Gain mesuré, un mini PC, serveur dédié : génération environ +8 % de chunks par seconde, CPU
+`opts-worldgen-general`, `opts-worldgen-vanilla`, `opts-allocs`) et ses quatre modules de correctifs
+(`fixes-chunkio-threading-issues`, `fixes-general-threading-issues`, `fixes-worldgen-threading-issues`,
+`fixes-worldgen-vanilla-bugs`), qui protègent le code du jeu contre les accès depuis plusieurs fils. Le monde généré
+est le même qu'avec le jeu seul (trois dimensions comparées), sauf avec `fixes-worldgen-vanilla-bugs` (voir
+`docs/mesures.md`). Gain mesuré, un mini PC, serveur dédié : génération environ +8 % de chunks par seconde, CPU
 par chunk -4 % ; il vient presque entièrement de `opts-allocs`. Détails et réserves : `docs/mesures.md`. Ce qui diffère
 de C2ME, et pourquoi : `docs/ecarts-c2me.md`. **Le parallélisme, d'où C2ME tire l'essentiel de son gain, n'est pas
 encore porté.**
@@ -48,6 +51,8 @@ commentaire donne la valeur par défaut.
 | `counters.stallSeconds` | `30` | Délai sans aucune étape terminée avant d'écrire les derniers évènements au journal |
 | `counters.eventBuffer` | `256` | Nombre d'évènements gardés en mémoire |
 | `optsmath.enabled`, `optsworldgengeneral.enabled`, `optsworldgenvanilla.enabled`, `optsallocs.enabled` | `true` | Un module d'optimisation |
+| `fixeschunkiothreadingissues.enabled`, `fixesgeneralthreadingissues.enabled`, `fixesworldgenthreadingissues.enabled`, `fixesworldgenvanillabugs.enabled` | `true` | Un module de correctifs ; le dernier change la portée de génération des chunks (`structure_starts`) |
+| `fixesworldgenthreadingissues.enforceSafeWorldRandomAccess` | `true` | Fait planter tout accès au hasard de `ServerLevel` depuis un autre fil que celui du serveur ; à couper si un autre mod le fait |
 | `optsworldgenvanilla.optimizeAquifer` | `true` | Calcul des nappes réécrit ; coupé tout seul avec `cavetweaks` |
 | `optsworldgenvanilla.useEndBiomeCache` | `true` | Cache des biomes de l'End ; à couper si un datapack les fait dépendre de la hauteur |
 | `optsallocs.fastNbtMaps` | `true` | Étiquettes NBT sur des collections fastutil ; coupé tout seul avec `lithium`, `canary` ou `radium` |

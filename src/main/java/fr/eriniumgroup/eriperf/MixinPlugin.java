@@ -3,6 +3,7 @@ package fr.eriniumgroup.eriperf;
 import fr.eriniumgroup.eriperf.base.AppliedMixins;
 import fr.eriniumgroup.eriperf.base.ModModule;
 import fr.eriniumgroup.eriperf.base.Settings;
+import fr.eriniumgroup.eriperf.fixes.worldgen.MakeVolatile;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -26,11 +27,16 @@ public final class MixinPlugin implements IMixinConfigPlugin {
             return false;
         }
         // Sans compteurs, le chronométrage des étapes n'a rien à alimenter.
-        boolean apply = settings.counters() || !mixinClassName.endsWith(".MixinChunkStatus");
+        boolean apply = settings.counters() || !needsCounters(mixinClassName);
         if (apply) {
             AppliedMixins.INSTANCE.enabled(mixinClassName);
         }
         return apply;
+    }
+
+    /** Only the Mixin that times the generation steps; the bug fix of the same short name must not follow the counters. */
+    static boolean needsCounters(String mixinClassName) {
+        return mixinClassName.endsWith(".base.MixinChunkStatus");
     }
 
     @Override
@@ -57,6 +63,9 @@ public final class MixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        if (mixinClassName.endsWith(".fixesworldgenthreadingissues.asm.ASMTargets")) {
+            AppliedMixins.INSTANCE.volatileFields(MakeVolatile.makeVolatile(targetClass));
+        }
     }
 
     @Override

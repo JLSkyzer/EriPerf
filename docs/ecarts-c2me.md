@@ -54,3 +54,82 @@ résultat, EriPerf garde le code du jeu ou en fait une réécriture qui rend exa
   courant, pas celui de l'appel. Cela demande un Access Transformer (`META-INF/accesstransformer.cfg`) :
   l'interface `SurfaceRule` et deux constructeurs de NBT sont cachés dans le jeu.
 - **Accès à `BlockPos`** : le widener de C2ME est remplacé par les méthodes publiques `getX/getY/getZ`.
+
+## E3 : fixes-chunkio-threading-issues, fixes-general-threading-issues, fixes-worldgen-threading-issues, fixes-worldgen-vanilla-bugs
+
+Ces quatre modules ne servent à rien seuls : ils protègent le code du jeu contre les accès depuis plusieurs fils, et
+corrigent un bogue de portée de génération. Tant que le parallélisme n'est pas porté (E4 et suivants), le jeu
+reste à un seul fil de génération et ils ne changent pas le monde, sauf `fixes-worldgen-vanilla-bugs`. Quelques
+détails de la gestion des chunks diffèrent pourtant du jeu seul, même à un seul fil : ils sont listés plus bas
+(« Repris de C2ME, visible même à un seul fil »).
+
+### Seul changement de comportement : `fixes-worldgen-vanilla-bugs`
+
+`ChunkStatus.STATUS_BY_RANGE` reçoit une entrée de plus (`structure_starts`, 13 au lieu de 12) : l'étape
+`structure_references` lit les débuts de structure sur un anneau de chunks de plus. C'est le correctif de C2ME
+(bogue du jeu, voisins de `structure_starts` jamais garantis). Conséquence : un chunk demande un anneau de voisins
+de plus au même statut avant d'être généré ; le journal le dit au démarrage (« 13 chunk status ranges instead of 12 »).
+Réglage : `fixesworldgenvanillabugs.enabled` (indépendant de `counters.enabled`). Défaut : actif, comme C2ME. Coût si c'est faux : une structure
+différente au bord de certains chunks, au regard du jeu seul (voir `docs/mesures.md`).
+
+### Pas porté
+
+| Élément de C2ME | Pourquoi pas | Coût si c'est faux |
+|---|---|---|
+| Trace de pile enrichie par SMAP (`SMAPPool`, `SMAPSourceDebugExtension`) du générateur aléatoire contrôlé | Aide au diagnostic seulement, et dépend du format interne de Mixin. Le message d'erreur donne le fil fautif et la pile standard. | Un diagnostic moins lisible |
+| `threading.checks.MixinThreadedAnvilChunkStorage` (détection de double planification, en journal seulement) | Elle vise une lambda au nom instable d'une version à l'autre. | Une double planification ne serait pas signalée au journal |
+| `MixinChunk`, `MixinNoiseChunkGenerator` | Mixins vides chez C2ME. | Aucun |
+| `SynchronizedCodec.ManagedLocker` | Inutilisé chez C2ME. | Aucun |
+| `potentialSuspiciousSandWorldPositions` et `randomCollapsedRoofPos` du temple du désert | Non touchés par C2ME non plus ; une seule opération par structure, sur un seul fil. | Course possible si deux fils plaçaient le même temple |
+| `MixinWeightedList` (mélange sur une copie) et `MixinOrder` de C2ME, portés d'abord comme `MixinShufflingList` / `MixinOrderPolicy` puis retirés | Le jeu appelle `shuffle()` sans lire son résultat (`TriggerGate`, vérifié au bytecode) : le mélange sur une copie arrête de mélanger l'ordre des tâches des villageois et des piglins. C2ME ne corrige que `OrderPolicy.SHUFFLED` du `GateBehavior`, pas cet appel. Aucune génération n'en dépend. | Deux fils qui mélangeraient la même liste : aucun cas connu (les cerveaux se jouent sur le fil serveur) ; à revoir avec le parallélisme |
+| `deadlocks.MixinDataFixerType` (attente du futur du réarrangement de types de DataFixerUpper) : porté, **mais jamais appliqué sous Forge** | Sur trois essais de serveur Forge de production, sa classe cible (`com.mojang.datafixers.types.Type`) n'est jamais passée par la transformation de Mixin : le rapport « mixins applied » la donne chaque fois comme jamais chargée. Cause non établie (la bibliothèque est probablement chargée hors du chargeur qui transforme). Le Mixin reste dans la liste, sans effet. | Sans parallélisme, aucun : le correctif ne sert que si plusieurs fils attendent le même réarrangement. À reprendre à l'étape du parallélisme (autre point d'accroche, côté appelant) |
+| Entrée ASM pour `SimpleStructurePiece` / `TemplateStructurePiece` (champs rendus volatils) | Jamais atteinte chez C2ME (code mort) ; gardée dans la table de `MakeVolatile` mais sans effet. | Aucun |
+
+### Porté autrement ou corrigé
+
+- **Drapeaux de coffre du temple du désert** : initialisés à `FALSE` et non à `null`. Chez C2ME, un `null` fait
+  perdre les drapeaux relus du disque quand la structure est relancée. Le tableau du jeu (`boolean[4]`) part à
+  `false` : `FALSE` est son état initial. Le tableau est construit par `ChestFlags` : un initialiseur de champ de Mixin ne peut pas écrire
+  dans un tableau (« Cannot handle AASTORE », vu au premier essai sur serveur).
+- **`StructureStart.references`** : atomique, comme chez C2ME, et le `PUTFIELD` du constructeur est aussi redirigé,
+  sinon le compteur relu du disque repartait de zéro. Coût si c'est faux : un compteur de références d'un autre
+  type que celui attendu par un mod qui lirait le champ par réflexion.
+- **Générateur aléatoire du monde (`Level.random`)** : remplacé par `CheckedThreadLocalRandom` seulement pour un
+  `ServerLevel`, pas pour un monde client. Un accès depuis un autre fil que celui du serveur fait planter, comme chez
+  C2ME, mais le réglage `fixesworldgenthreadingissues.enforceSafeWorldRandomAccess = false` le rend tolérant
+  (valeurs d'un générateur par fil). Défaut : actif comme C2ME. Coût si c'est faux : un autre mod Forge qui tire
+  au hasard sur `ServerLevel.random` depuis un fil de travail ferait planter le serveur ; l'interrupteur existe pour ça.
+- **`ChunkHolder.getOrScheduleFuture`** : `@WrapMethod` qui n'appelle pas l'original, au lieu de `@Overwrite` (le
+  jeu ne l'écrase pas, MixinExtras fait la coordination avec d'autres mods). La planification se fait hors du verrou.
+- **Champs volatils (`MakeVolatile`)** : transformation ASM faite par `MixinPlugin.preApply` sur la liste de classes de
+  C2ME, en noms officiels (Mojmap). Le jeu livré n'a que les noms SRG (`f_xxxxx_`) : chaque champ est donc écrit sous
+  ses deux noms, le second tiré des correspondances de Forge 1.20.1, et reconnu sous l'un ou l'autre. Les noms
+  officiels sont vérifiés dans le jar du jeu par un essai unitaire ; les noms SRG, par l'essai sur un serveur Forge
+  de production (classe exportée par Mixin, drapeau `volatile` lu avec `javap`).
+- **Piège des pièces de forteresse / fort** : les compteurs de pièces par fil sont réinitialisés dans `resetPieces`
+  aussi pour la pièce imposée, ce que C2ME ne fait pas.
+- **Constructeur de `NetherFortressPieces$StartPiece`** : garde contre `null` pour la liste des pièces lors du
+  chargement depuis le disque.
+
+### Repris de C2ME, visible même à un seul fil
+
+Ces changements sont ceux de C2ME ; ils n'altèrent pas le monde généré, mais le jeu seul ne fait pas pareil.
+
+- **`ChunkHolder.updateFutures` (chunkio)** : la carte visible des chunks est promue (`promoteChunkMap`) au début de
+  chaque mise à jour, et non seulement à la fin de `runDistanceManagerUpdates`. Un lecteur voit donc un chunk un peu plus tôt dans le même tick.
+- **`ChunkHolder.getOrScheduleFuture` et `addSaveDependency` (general)** : une valeur `null` dans la table des futurs ne lève
+  plus l'erreur « null value previously set for chunk status » ; un futur de remplacement est posé avant la
+  planification ; l'échec d'une dépendance de sauvegarde est avalé (`exceptionally(null)`) au lieu de faire échouer
+  `chunkToSave`, et l'historique de débogage `chunkToSaveHistory` n'est plus alimenté. Un échec de sauvegarde se voit
+  donc avec une autre cause (NPE dans le combinateur).
+- **`Level.random` d'un `ServerLevel`** : `CheckedThreadLocalRandom` lève dès qu'un autre fil que celui du serveur y
+  touche, même sans accès simultané (le jeu seul ne lève que sur un accès simultané). Voir le réglage plus haut.
+- **`ChunkMap.scheduleChunkGeneration`** : le compteur de profileur `chunkGenerate <statut>` n'est plus alimenté
+  (`InactiveProfiler`), visible seulement avec le profileur actif.
+- **`Transformation`** : la décomposition (SVD) est faite à chaque construction, y compris côté client, au lieu de
+  l'être à la demande. Mêmes valeurs, un peu plus de calcul.
+- **`RandomizedIntStateProvider`** : écrit sur `System.err` quand la propriété change, ce que le jeu ne fait pas.
+- **`StructureCheck.featureChecks`** : table fastutil au lieu d'un `HashMap`, et sous-tables vides retirées.
+- **Temple du désert** : le tableau de drapeaux est écrit par `set`, C2ME utilise `compareAndSet(index, false, valeur)` ;
+  équivalent à un seul fil.
+- **`CheckedThreadLocalRandom`** : le `fillInStackTrace` neutre de C2ME n'est pas repris, pas plus que le SMAP.

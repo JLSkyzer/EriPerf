@@ -36,9 +36,11 @@ public final class Settings {
     private final boolean counters;
     private final int stallSeconds;
     private final int eventBuffer;
+    private final boolean enforceSafeWorldRandomAccess;
 
     private Settings(ThreadCount threads, Set<String> offSwitches, Map<ModModule, String> disabled,
-                     Set<ModModule> debug, boolean counters, int stallSeconds, int eventBuffer) {
+                     Set<ModModule> debug, boolean counters, int stallSeconds, int eventBuffer,
+                     boolean enforceSafeWorldRandomAccess) {
         this.threads = threads;
         this.offSwitches = offSwitches;
         this.disabled = disabled;
@@ -46,6 +48,7 @@ public final class Settings {
         this.counters = counters;
         this.stallSeconds = stallSeconds;
         this.eventBuffer = eventBuffer;
+        this.enforceSafeWorldRandomAccess = enforceSafeWorldRandomAccess;
     }
 
     public static Settings get() {
@@ -95,8 +98,12 @@ public final class Settings {
                 "Seconds without any finished step before the last events are logged");
         int buffer = (int) config.getLong("counters.eventBuffer", 256, 16, 65536, "Last events kept in memory");
 
+        boolean enforceRandom = config.getBoolean("fixesworldgenthreadingissues.enforceSafeWorldRandomAccess", true,
+                "A server world's random generator used from another thread: crash (true) or only log it (false). "
+                        + "Finds mods that draw from it off the server thread; turn off if one does and you cannot remove it");
+
         return new Settings(ThreadCount.compute(count, formula, machine), offSwitches, disabled, debug,
-                counters && !disabled.containsKey(ModModule.BASE), stall, buffer);
+                counters && !disabled.containsKey(ModModule.BASE), stall, buffer, enforceRandom);
     }
 
     private static String comment(ModModule module) {
@@ -107,7 +114,16 @@ public final class Settings {
             case OPTS_WORLDGEN_GENERAL -> "Cheaper random generators for structures and positions, same results";
             case OPTS_WORLDGEN_VANILLA -> "Faster aquifers, fluid levels and End biomes";
             case OPTS_ALLOCS -> "Fewer objects created while generating and saving";
+            case FIXES_CHUNKIO_THREADING_ISSUES -> "Thread safety fixes for chunk reading and saving";
+            case FIXES_GENERAL_THREADING_ISSUES -> "Thread safety fixes for chunk holders and tickets, and detectors of off-thread calls";
+            case FIXES_WORLDGEN_THREADING_ISSUES -> "Thread safety fixes for structures and world random access during generation";
+            case FIXES_WORLDGEN_VANILLA_BUGS -> "Fixes a vanilla bug: structure references need one more ring of chunks at structure_starts. "
+                    + "This changes which chunks get loaded, so the world is not identical to the game's";
         };
+    }
+
+    public boolean enforceSafeWorldRandomAccess() {
+        return enforceSafeWorldRandomAccess;
     }
 
     public ThreadCount threads() {
