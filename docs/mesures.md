@@ -344,13 +344,33 @@ ont été rejoués plus tard ; l'ordre des cas n'est donc pas strictement tourn�
 **Génération : pas de coût mesurable** (+1,6 % de débit, plages qui se recouvrent, le CPU par chunk plus bas de 4,5 %
 est plutôt le bruit que l'effet du module : le fil de stockage ne s'exécute pas dans les fils de génération mesurés).
 **Rechargement : environ 6 % plus lent**, plages qui ne se recouvrent pas (386–400 contre 367–376 chunks/s), alors que
-le CPU par chunk des fils de génération ne bouge pas. Le coût n'est donc pas du calcul dans ces fils : il tient au
-passage des lectures par le fil de stockage (file d'attente, réveil, copie des données en attente) au lieu de
-l'`IOWorker` du jeu. **La cause n'est pas isolée** : le cas « avec » active les deux modules, et aucun lancement
-n'a coupé `rewriteschunkio` seul. Au rechargement `opts-chunkio` n'agit pas par défaut (écriture et compression coupées,
-le plafond ne concerne que l'écriture), ce qui désigne `rewriteschunkio`, sans l'avoir mesuré. Un coût de lecture sur un seul fil
-de génération est attendu : la remise vient quand plusieurs fils lisent et écrivent en même temps, ce que ce banc
-ne produit pas encore.
+le CPU par chunk des fils de génération ne bouge pas.
+
+**Module en cause : `rewriteschunkio`** (17/12/2026). Trois manches de plus, rechargement seul, les trois cas relisant
+chacun une copie du même monde, généré une fois avec les deux modules coupés, ordre tourné d'une manche à l'autre.
+
+| Rechargement (chunks/s) | Les deux coupés | `rewriteschunkio` seul coupé | Les deux actifs |
+|---|---|---|---|
+| Manche 4 | 378,8 (deux passes rejetées) | 400,3 | 364,4 |
+| Manche 5 | 403,6 | 399,3 | 356,1 |
+| Manche 6 | 388,7 | 396,0 | 367,0 |
+| Moyenne | 390,4 | 398,5 | 362,5 |
+
+Couper `rewriteschunkio` seul rend tout le débit : **-9 %** avec lui, plages qui ne se recouvrent pas (356–367 contre
+396–400 chunks/s, aucune passe rejetée dans ces deux colonnes). `opts-chunkio` ne coûte rien de mesurable ici
+(398,5 contre 390,4 avec les deux coupés). L'écart est plus grand que dans les trois premières manches (-5,9 %), où
+chaque cas relisait un monde qu'il avait lui-même généré ; la raison de cette différence n'est pas établie.
+
+CPU par groupe de fils sur ces trois manches :
+
+| Par chunk relu | `rewriteschunkio` coupé | Actif |
+|---|---|---|
+| Lecture et écriture des régions (`IO-Worker` ; `EriPerf worker` et `storage`) | 1,5 ms | 3,2 ms |
+| Fil principal | 2,3 ms | 2,5 ms |
+
+Le fil principal tourne à 0,9 cœur dans les deux cas. **Le mécanisme n'est pas encore établi** : pourquoi le même
+travail de lecture et de compression coûte le double sur les fils du mod, et pourquoi le fil principal traite moins de
+chunks.
 
 ## Pas encore mesuré
 

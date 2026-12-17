@@ -198,5 +198,6 @@ Les fichiers de région gardent leur format : un monde écrit avec le mod se rel
   teste pas `closing`). Le jeu n'accède plus au stockage après `close()` ; `flush()` ne teste pas `closing` non plus. Comme chez C2ME.
 - `writeFutures` est un `ObjectArraySet` : l'ajout et le retrait sont linéaires quand beaucoup d'écritures sont en attente en même temps.
   Chez C2ME aussi ; non mesuré comme un coût ici.
-- Mesuré à l'E4 : au rechargement le mod complet (rewrites + opts, réglages par défaut) est environ 6 % plus lent qu'avec les deux modules
-  coupés (voir `mesures.md`) ; la part de `rewriteschunkio` seul n'a pas été isolée.
+- Mesuré à l'E4 : au rechargement, `rewriteschunkio` actif est environ 9 % plus lent que coupé, et la lecture et
+  l'écriture des régions coûtent environ le double de CPU ; `opts-chunkio` n'y ajoute rien de mesurable
+  (voir `mesures.md`). Le mécanisme n'est pas établi.
