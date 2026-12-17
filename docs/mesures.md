@@ -368,9 +368,38 @@ CPU par groupe de fils sur ces trois manches :
 | Lecture et écriture des régions (`IO-Worker` ; `EriPerf worker` et `storage`) | 1,5 ms | 3,2 ms |
 | Fil principal | 2,3 ms | 2,5 ms |
 
-Le fil principal tourne à 0,9 cœur dans les deux cas. **Le mécanisme n'est pas encore établi** : pourquoi le même
-travail de lecture et de compression coûte le double sur les fils du mod, et pourquoi le fil principal traite moins de
-chunks.
+Le fil principal tourne à 0,9 cœur dans les deux cas.
+
+**Ce qui a été écarté** (17/12/2026). Trois manches de rechargement sur le même monde, ordre tourné, moyennes :
+
+| Réglage | chunks/s | CPU disque par chunk |
+|---|---|---|
+| Actuel (7 fils, priorité juste sous la normale) | 366 | 3,21 ms |
+| 2 fils (`threads.count=2`) | 364 (trois passes rejetées) | 3,00 ms |
+| 7 fils à priorité normale (ligne d'essai, non gardée) | 373 | 3,15 ms |
+| `rewriteschunkio` coupé | 397 | 1,53 ms |
+
+Ni le nombre de fils ni leur priorité n'expliquent l'écart. La priorité normale est à peine devant (361–379 contre
+364–368) : les plages se recouvrent, ce n'est pas compté comme un gain. Un enregistrement JFR écarte aussi le
+ramasse-miettes (moins de pauses avec le module) et l'attente des points d'intérêt (0,3 s sur 68 s).
+
+**Mécanisme : le module écrit pendant le chargement ce que le jeu écrit plus tard.** Lectures et écritures des
+fichiers de région comptées par JFR (`jdk.FileRead` et `jdk.FileWrite`, seuil nul), un rechargement par cas ; des
+passes y ont été rejetées pour charge externe, ce qui change les durées plus que les comptes.
+
+| Chunks de terrain écrits | `rewriteschunkio` coupé | Actif |
+|---|---|---|
+| Pendant les passes mesurées | 22 926 | 57 216 |
+| Sur tout l'enregistrement | 98 400 | 98 274 |
+
+Le travail total est le même (les lectures aussi : 98 485 contre 98 360). Mais l'`IOWorker` du jeu écrit à priorité
+basse, quand aucune demande n'attend, alors que le fil de stockage sérialise, compresse et écrit au fil de l'eau,
+entre deux lectures. Pendant une passe, il y a donc 2,5 fois plus de chunks à sérialiser et à compresser, en
+concurrence avec le chargement. C2ME fait de même (`C2MEStorageThread.pollTasks`, même ordre) : ce n'est pas un défaut
+du portage. En contrepartie, moins de chunks attendent en mémoire d'être écrits (non mesuré ici).
+
+Ce banc relit une zone d'un trait puis s'arrête : le jeu y repousse ses écritures hors des passes. En exploration
+continue, sans temps mort, l'écart pourrait être plus petit ; ce n'est pas mesuré.
 
 ## Pas encore mesuré
 

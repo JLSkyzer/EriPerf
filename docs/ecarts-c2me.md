@@ -200,4 +200,5 @@ Les fichiers de région gardent leur format : un monde écrit avec le mod se rel
   Chez C2ME aussi ; non mesuré comme un coût ici.
 - Mesuré à l'E4 : au rechargement, `rewriteschunkio` actif est environ 9 % plus lent que coupé, et la lecture et
   l'écriture des régions coûtent environ le double de CPU ; `opts-chunkio` n'y ajoute rien de mesurable
-  (voir `mesures.md`). Le mécanisme n'est pas établi.
+  (voir `mesures.md`). Cause : le fil de stockage écrit au fil de l'eau, là où l'`IOWorker` du jeu attend un temps mort ;
+  2,5 fois plus de chunks sont donc écrits pendant le chargement, pour le même total. Comme chez C2ME.
