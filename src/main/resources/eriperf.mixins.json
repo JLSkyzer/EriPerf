@@ -101,7 +101,17 @@
     "optschunkaccess.region.MixinChunkStatus",
     "optschunkaccess.asyncrequest.ChunkMapAccessor",
     "optschunkaccess.asyncrequest.MixinDistanceManager",
-    "optschunkaccess.asyncrequest.MixinServerChunkCache"
+    "optschunkaccess.asyncrequest.MixinServerChunkCache",
+    "notickvd.TicketAccessor",
+    "notickvd.MixinDistanceManager",
+    "notickvd.MixinChunkMap",
+    "notickvd.MixinChunkHolder",
+    "notickvd.MixinServerChunkCache",
+    "notickvd.MixinLevel",
+    "notickvd.MixinLevelChunk"
+  ],
+  "client": [
+    "clientuncapvd.MixinOptions"
   ],
   "injectors": {"defaultRequire": 1}
 }

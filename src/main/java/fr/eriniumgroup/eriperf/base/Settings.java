@@ -24,6 +24,7 @@ public final class Settings {
 
     /** Installed mods that ask for one of our switches to be off, as C2ME does ({@code incompatibleMod}). */
     private static final Map<String, List<String>> KNOWN_INCOMPATIBLE = Map.of(
+            "bobby", List.of("clientuncapvd.enabled"),
             "cavetweaks", List.of("optsworldgenvanilla.optimizeAquifer"),
             "lithium", List.of("optsallocs.fastNbtMaps"),
             "canary", List.of("optsallocs.fastNbtMaps"),
@@ -59,13 +60,18 @@ public final class Settings {
     private final long midTickChunkTasksInterval;
     private final AutoSaveMode autoSaveMode;
     private final long autoSaveDelayMillis;
+    private final int noTickMaxConcurrentChunkLoads;
+    private final boolean noTickCompatibilityMode;
+    private final boolean noTickEnsureChunkCorrectness;
+    private final int maxViewDistance;
 
     private Settings(ThreadCount threads, Set<String> offSwitches, Map<ModModule, String> disabled,
                      Set<ModModule> debug, boolean counters, int stallSeconds, int eventBuffer,
                      boolean enforceSafeWorldRandomAccess, long chunkDataCacheSoftLimit, long chunkDataCacheLimit,
                      int chunkStreamVersion, boolean hideSyncDiskWrites, boolean allowThreadedFeatures, boolean reduceLockRadius,
                      boolean asyncScheduling, long midTickChunkTasksInterval, AutoSaveMode autoSaveMode,
-                     long autoSaveDelayMillis) {
+                     long autoSaveDelayMillis, int noTickMaxConcurrentChunkLoads, boolean noTickCompatibilityMode,
+                     boolean noTickEnsureChunkCorrectness, int maxViewDistance) {
         this.threads = threads;
         this.offSwitches = offSwitches;
         this.disabled = disabled;
@@ -84,6 +90,10 @@ public final class Settings {
         this.midTickChunkTasksInterval = midTickChunkTasksInterval;
         this.autoSaveMode = autoSaveMode;
         this.autoSaveDelayMillis = autoSaveDelayMillis;
+        this.noTickMaxConcurrentChunkLoads = noTickMaxConcurrentChunkLoads;
+        this.noTickCompatibilityMode = noTickCompatibilityMode;
+        this.noTickEnsureChunkCorrectness = noTickEnsureChunkCorrectness;
+        this.maxViewDistance = maxViewDistance;
     }
 
     public static Settings get() {
@@ -197,10 +207,36 @@ public final class Settings {
             offSwitches.add("optschunkaccess.asyncrequest.");
         }
 
+        int noTickLoads = (int) config.getLong("notickvd.maxConcurrentChunkLoads", threads.threads() + 1, 1,
+                Integer.MAX_VALUE, "Chunks beyond the simulation distance loaded at once: lower for the nearest ones "
+                        + "to arrive sooner, higher to load them all faster");
+        boolean noTickCompatibility = config.getBoolean("notickvd.compatibilityMode", true,
+                "Send those chunks in a task of their own, safer with other mods");
+        boolean noTickCorrectness = config.getBoolean("notickvd.ensureChunkCorrectness", false,
+                "Send a chunk a second time when it starts ticking; more network traffic");
+        int maxViewDistance = (int) config.getLong("clientuncapvd.maxViewDistance", defaultMaxViewDistance(machine.memGb()),
+                2, 248, "Highest render distance offered in the video settings; the default follows the memory");
+
         return new Settings(threads, offSwitches, disabled, debug,
                 counters && !disabled.containsKey(ModModule.BASE), stall, buffer, enforceRandom, softLimit, hardLimit,
                 streamVersion, hideSync, threadedFeatures, reduceLocks, asyncScheduling, midTickInterval, autoSave,
-                autoSaveDelay);
+                autoSaveDelay, noTickLoads, noTickCompatibility, noTickCorrectness, maxViewDistance);
+    }
+
+    /** C2ME's: the largest distance whose chunks, at 0.6 MiB each, still leave 1 GiB of the memory. */
+    static int defaultMaxViewDistance(double memGb) {
+        if (memGb < 1) {
+            return 16;
+        }
+        if (memGb < 3) {
+            return 32;
+        }
+        for (int distance = 33; distance <= 248; distance++) {
+            if (Math.pow(distance * 2 + 1, 2) * 0.6 / 1024 > memGb - 1) {
+                return distance - 1;
+            }
+        }
+        return 248;
     }
 
     /** C2ME's defaults (ioSystem.replaceImpl, threadedWorldGen.enabled). */
@@ -242,6 +278,9 @@ public final class Settings {
             case THREADING_LIGHTING -> "Gives the light of each level a thread of its own";
             case OPTS_SCHEDULING -> "When chunk work is done: unloading, saving, tasks between two ticks and during them";
             case OPTS_CHUNK_ACCESS -> "Chunks asked for from other threads";
+            case NOTICKVD -> "Chunks between the simulation distance and the view distance are loaded without ticking; "
+                    + "the view distance can go beyond 32";
+            case CLIENT_UNCAPVD -> "Client: render distance beyond 32 in the video settings";
         };
     }
 
@@ -292,6 +331,22 @@ public final class Settings {
 
     public ThreadCount threads() {
         return threads;
+    }
+
+    public int noTickMaxConcurrentChunkLoads() {
+        return noTickMaxConcurrentChunkLoads;
+    }
+
+    public boolean noTickCompatibilityMode() {
+        return noTickCompatibilityMode;
+    }
+
+    public boolean noTickEnsureChunkCorrectness() {
+        return noTickEnsureChunkCorrectness;
+    }
+
+    public int maxViewDistance() {
+        return maxViewDistance;
     }
 
     /** False for a mixin whose own switch is off ({@code mixin.<module>.<group>.Name}). */

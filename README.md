@@ -19,6 +19,8 @@ appelle du code de mods restant sur le fil du serveur. Puis la génération para
 chunks générés à la fois) et `threading-lighting` (un fil de lumière par monde).
 Puis l'ordonnancement et l'accès aux chunks : `opts-scheduling` (tâches de chunk pendant les ticks, sauvegarde
 au fil de l'eau, déchargement) et `opts-chunk-access` (demandes de chunk depuis les autres fils sans bloquer).
+Enfin la distance de vue : `notickvd` (au-delà de 32 chunks, les chunks lointains étant envoyés sans ticker) et
+`clientuncapvd` (curseur de distance d'affichage du client débloqué).
 
 Mesuré sur un mini PC à 8 cœurs, serveur dédié, contre le jeu seul : génération 1,8 fois plus de chunks par seconde,
 rechargement d'un monde 4,5 fois plus. `opts-scheduling` ne change pas ces débits : il raccourcit les ticks en
@@ -75,6 +77,12 @@ commentaire donne la valeur par défaut.
 | `optsscheduling.midTickChunkTasks`, `optsscheduling.midTickChunkTasksInterval` | `true`, `100000` | Tâches de chunk pendant les ticks, et intervalle minimal en nanosecondes ; coupé tout seul avec `dimthread` |
 | `optschunkaccess.enabled` | `true` | Accès aux chunks depuis d'autres fils |
 | `optschunkaccess.asyncChunkRequest` | `true` | Un chunk demandé depuis un autre fil ne fait plus attendre le fil du serveur |
+| `notickvd.enabled` | `true` | Entre la distance de simulation et la distance de vue, les chunks sont chargés sans ticker ; la vue peut dépasser 32 |
+| `notickvd.maxConcurrentChunkLoads` | fils + 1 | Chunks lointains chargés à la fois : moins pour que les plus proches arrivent plus tôt, plus pour tout charger plus vite |
+| `notickvd.compatibilityMode` | `true` | Envoie ces chunks dans une tâche à part, plus sûr avec les autres mods |
+| `notickvd.ensureChunkCorrectness` | `false` | Renvoie un chunk quand il commence à ticker ; plus de réseau |
+| `clientuncapvd.enabled` | `true` | Client : distance de rendu au-delà de 32 dans les options |
+| `clientuncapvd.maxViewDistance` | selon la mémoire | Plus grande distance proposée (54 avec 8 Go, 248 au plus) |
 | `optschunkio.enabled` | `true` | Compression au choix, plafond du cache de l'écrivain du jeu |
 | `optschunkio.chunkStreamVersion` | `-1` | Compression des chunks écrits : `-1` celle du jeu, `1` gzip, `2` zlib, `3` aucune |
 | `optschunkio.hideSyncDiskWrites` | `false` | `true` ignore `sync-chunk-writes` comme C2ME ; plus rapide, mais une coupure de courant peut abîmer les fichiers |

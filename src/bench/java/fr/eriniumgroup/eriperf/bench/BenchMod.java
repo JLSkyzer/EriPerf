@@ -28,6 +28,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import fr.eriniumgroup.eriperf.bench.client.SoloDriver;
+import fr.eriniumgroup.eriperf.bench.client.ViewWitness;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -141,6 +142,13 @@ public final class BenchMod {
             throw new IllegalStateException("bench.window doit valoir au moins 1");
         }
         phases = phasesOf(mode);
+        if (mode.equals("view")) {
+            // Rien à mesurer : le témoin de la distance de vue mène le jeu, en solo seulement.
+            if (FMLEnvironment.dist == Dist.CLIENT) {
+                SoloDriver.start(frames, ViewWitness.start());
+            }
+            return;
+        }
         sampler.start();
         MinecraftForge.EVENT_BUS.register(this);
         if (Boolean.getBoolean("bench.witness")) {
@@ -175,6 +183,7 @@ public final class BenchMod {
                 }
                 yield reload;
             }
+            case "view" -> List.of();
             default -> throw new IllegalStateException("bench.mode inconnu : " + mode);
         };
     }

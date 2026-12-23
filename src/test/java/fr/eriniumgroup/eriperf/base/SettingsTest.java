@@ -206,6 +206,35 @@ class SettingsTest {
     }
 
     @Test
+    void chunksBeyondTheSimulationDistanceAreLoadedAFewAtATime() throws IOException {
+        Settings settings = read(null, Map.of());
+
+        assertEquals(settings.threads().threads() + 1, settings.noTickMaxConcurrentChunkLoads());
+        assertTrue(settings.noTickCompatibilityMode());
+        assertFalse(settings.noTickEnsureChunkCorrectness());
+    }
+
+    @Test
+    void theHighestViewDistanceOfTheOptionsFollowsTheMemory() throws IOException {
+        assertEquals(16, maxViewDistanceWith(0.9));
+        assertEquals(32, maxViewDistanceWith(2));
+        assertEquals(54, maxViewDistanceWith(8));
+        assertEquals(248, maxViewDistanceWith(1000));
+    }
+
+    @Test
+    void theHighestViewDistanceCanBeSet() throws IOException {
+        Settings settings = read("version = 1\n[clientuncapvd]\nmaxViewDistance = 64\n", Map.of());
+
+        assertEquals(64, settings.maxViewDistance());
+    }
+
+    private int maxViewDistanceWith(double memGb) throws IOException {
+        Files.deleteIfExists(dir.resolve("eriperf.toml"));
+        return read(null, Map.of(), new ThreadCount.Machine(16, memGb, true, true)).maxViewDistance();
+    }
+
+    @Test
     void turningBaseOffTurnsEveryModuleOff() throws IOException {
         Settings settings = read("version = 1\n[base]\nenabled = false\n", Map.of());
 

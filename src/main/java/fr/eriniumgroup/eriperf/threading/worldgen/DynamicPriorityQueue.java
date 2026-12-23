@@ -42,6 +42,13 @@ public final class DynamicPriorityQueue<E> {
         lowest = Math.min(lowest, priority);
     }
 
+    /** Ignored when the element is not waiting. */
+    public void remove(E element) {
+        if (priorityOf.containsKey(element)) {
+            priorities[priorityOf.removeInt(element)].remove(element);
+        }
+    }
+
     /** The first element of the lowest priority, or null. */
     public E dequeue() {
         while (lowest < priorities.length) {

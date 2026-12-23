@@ -532,6 +532,35 @@ Lecture :
   manche), 5 sur 24 au rechargement dans chaque cas.
 - Les lignes ERROR des journaux sont les « setBlock in a far chunk » du jeu (`large_dripstone`), déjà vues en E6.
 
+## E8 : distance de vue au-delà de 32 (23/12/2026)
+
+Client solo avec fenêtre sur le mini PC, `-Xmx8G`, distance de simulation 6, même graine. Témoin : `ViewWitness`
+(`BENCH_MODE=view`). La référence est le mod avec `notickvd.enabled=false` à la vue 32, son maximum : en lui demandant
+48, le serveur en reste à 32.
+
+| Au chargement | Sans `notickvd`, vue 32 | Avec, vue 48 (deux lancements) |
+|---|---|---|
+| Chunks attendus et surveillés | 3 653 sur 3 653 | 7 873 sur 7 873, deux fois |
+| Envois en double, abandons sans envoi | 0 et 0 | 0 et 0 |
+| Ticks du témoin jusqu'au calme | 1 194 | 2 171 et 2 203 |
+| Points de lumière comparés | 58 448 | 125 968 |
+| Écarts de lumière du ciel | 0 | 3 et 1 |
+| Écarts de lumière de bloc | 152 (0,26 %) | 153 et 149 (0,12 %) |
+| Écarts à portée de simulation | 0 | 0 |
+
+- Sans `notickvd`, le client a un niveau de lumière de bloc de plus que le serveur (1 au lieu de 0) ; avec, il lui en
+  manque (0 au lieu de 1 à 6). La comparaison est faite une fois le chargement calmé.
+- Après téléportation : 7 873 sur 7 873. Le client porte bien 7 873 chunks.
+- Simulation : les entités tickent près du joueur, pas au-delà de la distance de simulation ; un ticket à tick forcé et
+  un `/forceload` tickent au loin.
+- Vue plus courte que la simulation (4 pour 6), à 6 chunks du joueur : les entités ne tickent dans aucun des deux cas ;
+  à la question « ce chunk est-il dans la portée de tick des blocs ? », le jeu seul répond oui et le portage non
+  (voir `ecarts-c2me.md`).
+- Monde des chunks générés : conforme (`CARVERS` et `FULL`, overworld).
+- Jar sur un serveur Forge de production (`view-distance=48`, `simulation-distance=4`), sans joueur : démarrage, les sept
+  Mixins `notickvd` appliqués, aucune ligne d'erreur. Cela ne prouve que leur application.
+- Les ticks jusqu'au calme donnent un ordre de grandeur, pas une mesure de débit.
+
 ## Pas encore mesuré
 
 Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures ; `threads.count` au-delà de la

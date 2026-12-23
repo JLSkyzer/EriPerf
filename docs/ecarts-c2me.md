@@ -315,3 +315,49 @@ le module tel quel : ce qui exécute du code de mods reste sur le fil du serveur
 - En mode `ENHANCED`, un chunk est écrit quand il n'a plus changé depuis 20 s et que le serveur a du temps libre. Un
   serveur qui n'en a jamais n'écrit qu'aux déchargements et aux sauvegardes complètes (tous les 6000 ticks, soit
   5 minutes à 20 ticks par seconde).
+
+## E8 : notickvd et client-uncapvd
+
+### Pas porté
+
+- `NoTickChunkSendingInterceptor` (un point d'accroche qui répond toujours « oui »), `MixinPlayerManager` (vide), le
+  filtre de sauvegarde (désactivé dans C2ME) et l'ordonnanceur `noThreadScheduler`, jamais alimenté.
+- Le curseur de Sodium : son équivalent Forge, Embeddium, sera traité à E10 avec son jar.
+
+### Lumière des chunks lointains
+
+Un chunk lointain est envoyé dès qu'il est complet, et il ne ticke pas : d'après le code du jeu, une lumière calculée
+après l'envoi ne lui est pas diffusée. Comparaison des niveaux de lumière entre serveur et client, aux bords des chunks
+envoyés (détail dans `mesures.md`) : les écarts ne sont pas plus fréquents qu'avec le jeu seul, mais de nature
+différente (il manque de la lumière de bloc, là où le jeu seul en garde un niveau de trop). La correction n'est donc pas
+jugée nécessaire. `notickvd.ensureChunkCorrectness=true` renvoie le chunk quand il entre dans la distance de simulation
+(effet sur ces écarts non essayé).
+
+### Porté autrement
+
+- **Un anneau de plus** : les chunks lointains sont chargés jusqu'à la distance de vue + 1, comme le fait le jeu. C2ME
+  s'arrête à la distance de vue ; le client ne dessinant un chunk que si ses voisins sont là, on voyait un chunk de
+  moins qu'avec le jeu seul (mesuré sur le portage sans cet anneau : 84 chunks sur 7 873 manquaient à vue 48).
+- **Positions des joueurs** : le fil de calcul tient sa propre liste au lieu de lire celle du jeu pendant que le fil du
+  serveur la modifie.
+- **Envoi** : l'envoi au tick est retiré sans écraser la méthode. Avec `ensureChunkCorrectness`, le second envoi ne
+  redit pas `ChunkWatchEvent.Watch` aux mods. En mode de compatibilité, un joueur parti entre-temps n'est pas servi.
+- `simulation` et `vue` sont redirigées par des injections annulables, sans `@Overwrite`.
+- **Curseur du client** : changé avant la lecture des options. C2ME le change après : d'après l'ordre du code, une
+  distance au-delà de 32 ne serait pas gardée d'un lancement à l'autre.
+- **Simulation plus grande que la vue** : les tickets des joueurs s'arrêtent à la plus petite des deux, comme avec le
+  jeu seul. C2ME les pose jusqu'à la distance de simulation : baisser la vue n'allège alors plus le serveur. Reste une
+  différence avec le jeu seul au-delà de la vue + 1 : un mod qui demande si une position est dans la portée de tick
+  (`shouldTickBlocksAt`) reçoit non, là où le jeu répond oui. D'après le code du jeu, le chunk n'y est de toute façon
+  que chargé : ni tick aléatoire, ni tick programmé, ni bloc-entité.
+- **Fil de calcul** : il reçoit les actions du serveur par lots d'un tick. Un joueur qui change de chunk ne peut pas
+  être vu parti sans être arrivé, ce qui ferait lâcher tous ses chunks lointains.
+- **Ticks forcés (propre à Forge)** : un ticket de ce genre sur un chunk seulement chargé n'y fait rien apparaître,
+  comme avec le jeu seul.
+- La formule du plafond ne tient pas compte des JVM OpenJ9.
+
+### Défauts connus de C2ME, repris tels quels
+
+- Un chunk est envoyé dès qu'il est chargé. Une structure de mod dont un bloc-entité n'est créé qu'au premier tick ne
+  le montre qu'au renvoi du chunk.
+

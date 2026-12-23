@@ -26,8 +26,8 @@ public final class ClientOptions {
         settings.put("narrator", "0");
         settings.put("fullscreen", "false");
         // Le serveur intégré prend ses distances ici : les mêmes que celles du serveur dédié.
-        settings.put("renderDistance", "12");
-        settings.put("simulationDistance", "10");
+        settings.put("renderDistance", env("BENCH_RENDER_DISTANCE", "12"));
+        settings.put("simulationDistance", env("BENCH_SIMULATION_DISTANCE", "10"));
         // Images par seconde sans plafond (260 : « illimité ») ni synchronisation à l'écran.
         settings.put("enableVsync", "false");
         settings.put("maxFps", "260");
@@ -36,6 +36,11 @@ public final class ClientOptions {
         settings.put("tutorialStep", "none");
         settings.put("soundCategory_master", "0.0");
         return settings;
+    }
+
+    private static String env(String name, String fallback) {
+        String value = System.getenv(name);
+        return value == null || value.isBlank() ? fallback : value.trim();
     }
 
     /** Impose les réglages de mesure et garde toutes les autres lignes. */

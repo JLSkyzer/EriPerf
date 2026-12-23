@@ -14,7 +14,8 @@ public enum ModModule {
     THREADING_WORLDGEN("threading-worldgen", "threadingworldgen"),
     THREADING_LIGHTING("threading-lighting", "threadinglighting"),
     OPTS_SCHEDULING("opts-scheduling", "optsscheduling"),
-    OPTS_CHUNK_ACCESS("opts-chunk-access", "optschunkaccess");
+    OPTS_CHUNK_ACCESS("opts-chunk-access", "optschunkaccess"),
+    NOTICKVD("notickvd", "notickvd"), CLIENT_UNCAPVD("client-uncapvd", "clientuncapvd");
 
     public final String id;
     /** Config section and mixin sub-package. */
