@@ -126,6 +126,36 @@ class SettingsTest {
     }
 
     @Test
+    void parallelGenerationNeedsThreeWorkerThreadsUnlessAskedFor() throws IOException {
+        ThreadCount.Machine two = new ThreadCount.Machine(4, 2.8, false, false);
+
+        Settings byDefault = read(null, Map.of(), two);
+        assertTrue(byDefault.threads().threads() < 3);
+        assertFalse(byDefault.enabled(ModModule.THREADING_WORLDGEN));
+        assertEquals("fewer than 3 worker threads", byDefault.disabledReason(ModModule.THREADING_WORLDGEN));
+        assertTrue(byDefault.enabled(ModModule.THREADING_LIGHTING));
+        Files.delete(dir.resolve("eriperf.toml"));
+        assertTrue(read("version = 1\n[threadingworldgen]\nenabled = true\n", Map.of(), two)
+                .enabled(ModModule.THREADING_WORLDGEN));
+    }
+
+    @Test
+    void aModuleIsOffWhenOneItsThreadSafetyReliesOnIsOff() throws IOException {
+        Settings general = read("version = 1\n[fixesgeneralthreadingissues]\nenabled = false\n", Map.of());
+
+        for (ModModule module : new ModModule[]{ModModule.THREADING_WORLDGEN, ModModule.THREADING_LIGHTING,
+                ModModule.THREADING_CHUNKIO}) {
+            assertEquals("needs fixes-general-threading-issues", general.disabledReason(module), module.id);
+        }
+
+        Files.delete(dir.resolve("eriperf.toml"));
+        Settings worldgen = read("version = 1\n[fixesworldgenthreadingissues]\nenabled = false\n", Map.of());
+        assertEquals("needs fixes-worldgen-threading-issues", worldgen.disabledReason(ModModule.THREADING_WORLDGEN));
+        assertEquals("needs fixes-worldgen-threading-issues", worldgen.disabledReason(ModModule.THREADING_CHUNKIO));
+        assertTrue(worldgen.enabled(ModModule.THREADING_LIGHTING));
+    }
+
+    @Test
     void turningBaseOffTurnsEveryModuleOff() throws IOException {
         Settings settings = read("version = 1\n[base]\nenabled = false\n", Map.of());
 

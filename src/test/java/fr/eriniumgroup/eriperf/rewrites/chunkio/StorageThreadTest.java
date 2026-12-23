@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -108,6 +109,25 @@ class StorageThreadTest {
 
         for (int i = 0; i < positions.size(); i++) {
             assertEquals(chunk(i), fromDisk(positions.get(i)), "chunk " + positions.get(i));
+        }
+    }
+
+    @Test
+    void readsAreAnsweredWhileEveryWorkerThreadIsBusy() throws Exception {
+        ChunkPos pos = new ChunkPos(9, 9);
+        storage.setChunkData(pos.toLong(), chunk(3));
+        storage.flush(true).join();
+        Executor busy = task -> {
+        };
+        StorageThread reader = new StorageThread(new FileRegions(dir, false), "reader", workers, busy,
+                RegionFileVersion.VERSION_DEFLATE);
+        try {
+            assertEquals(chunk(3), reader.getChunkData(pos.toLong(), null).get(5, TimeUnit.SECONDS));
+            CollectFields fields = new CollectFields(new FieldSelector(IntTag.TYPE, "DataVersion"));
+            reader.getChunkData(pos.toLong(), fields).get(5, TimeUnit.SECONDS);
+            assertEquals(3465, ((CompoundTag) fields.getResult()).getInt("DataVersion"));
+        } finally {
+            reader.close().join();
         }
     }
 

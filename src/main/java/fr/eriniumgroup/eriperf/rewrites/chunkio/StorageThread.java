@@ -51,6 +51,7 @@ final class StorageThread extends Thread {
     private final CompletableFuture<Void> closeFuture = new CompletableFuture<>();
 
     private final RegionAccess regions;
+    private final Executor parsers;
     private final Executor workers;
     private final RegionFileVersion version;
     private final Long2ReferenceLinkedOpenHashMap<Either<CompoundTag, byte[]>> writeBacklog = new Long2ReferenceLinkedOpenHashMap<>();
@@ -71,7 +72,12 @@ final class StorageThread extends Thread {
     private final Object sync = new Object();
 
     StorageThread(RegionAccess regions, String name, Executor workers, RegionFileVersion version) {
+        this(regions, name, workers, workers, version);
+    }
+
+    StorageThread(RegionAccess regions, String name, Executor parsers, Executor workers, RegionFileVersion version) {
         this.regions = regions;
+        this.parsers = parsers;
         this.workers = workers;
         this.version = version;
         this.setName("EriPerf storage #%d (%s)".formatted(SERIAL.incrementAndGet(), name));
@@ -267,7 +273,7 @@ final class StorageThread extends Thread {
                     future.complete(null);
                 } else if (cached.left().isPresent()) {
                     if (scanner != null) {
-                        this.workers.execute(() -> {
+                        this.parsers.execute(() -> {
                             try {
                                 cached.left().get().acceptAsRoot(scanner);
                                 future.complete(null);
@@ -293,7 +299,7 @@ final class StorageThread extends Thread {
                                 } catch (IOException e) {
                                     throw new java.io.UncheckedIOException(e);
                                 }
-                            }, this.workers)
+                            }, this.parsers)
                             .thenAccept(future::complete)
                             .exceptionally(throwable -> {
                                 future.completeExceptionally(unwrap(throwable));
@@ -357,7 +363,7 @@ final class StorageThread extends Thread {
                 } catch (IOException e) {
                     throw new java.io.UncheckedIOException(e);
                 }
-            }, this.workers).handle((compound, throwable) -> {
+            }, this.parsers).handle((compound, throwable) -> {
                 if (throwable != null) future.completeExceptionally(unwrap(throwable));
                 else future.complete(compound);
                 return null;

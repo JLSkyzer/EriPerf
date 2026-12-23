@@ -42,11 +42,15 @@ public final class Settings {
     private final long chunkDataCacheLimit;
     private final int chunkStreamVersion;
     private final boolean hideSyncDiskWrites;
+    private final boolean allowThreadedFeatures;
+    private final boolean reduceLockRadius;
+    private final boolean asyncScheduling;
 
     private Settings(ThreadCount threads, Set<String> offSwitches, Map<ModModule, String> disabled,
                      Set<ModModule> debug, boolean counters, int stallSeconds, int eventBuffer,
                      boolean enforceSafeWorldRandomAccess, long chunkDataCacheSoftLimit, long chunkDataCacheLimit,
-                     int chunkStreamVersion, boolean hideSyncDiskWrites) {
+                     int chunkStreamVersion, boolean hideSyncDiskWrites, boolean allowThreadedFeatures, boolean reduceLockRadius,
+                     boolean asyncScheduling) {
         this.threads = threads;
         this.offSwitches = offSwitches;
         this.disabled = disabled;
@@ -59,6 +63,9 @@ public final class Settings {
         this.chunkDataCacheLimit = chunkDataCacheLimit;
         this.chunkStreamVersion = chunkStreamVersion;
         this.hideSyncDiskWrites = hideSyncDiskWrites;
+        this.allowThreadedFeatures = allowThreadedFeatures;
+        this.reduceLockRadius = reduceLockRadius;
+        this.asyncScheduling = asyncScheduling;
     }
 
     public static Settings get() {
@@ -76,12 +83,11 @@ public final class Settings {
         Set<ModModule> debug = EnumSet.noneOf(ModModule.class);
         for (ModModule module : ModModule.values()) {
             String key = module.key + ".enabled";
-            // C2ME replaces the storage thread only with at least two worker threads (ioSystem.replaceImpl).
-            boolean fewThreads = module == ModModule.REWRITES_CHUNKIO && threads.threads() < 2;
+            boolean fewThreads = threads.threads() < minimumThreads(module);
             if (!config.getBoolean(key, !fewThreads, comment(module))) {
                 String mod = config.disabledBy(key);
                 disabled.put(module, mod != null ? "turned off by " + mod
-                        : fewThreads ? "fewer than 2 worker threads" : "config");
+                        : fewThreads ? "fewer than " + minimumThreads(module) + " worker threads" : "config");
             }
             if (config.getBoolean("log." + module.key, false, "Detailed log of " + module.id)) {
                 debug.add(module);
@@ -92,6 +98,13 @@ public final class Settings {
                 disabled.putIfAbsent(module, "base is off");
             }
         }
+
+        // These run game code on the worker threads: without the fixes it is not safe there.
+        requires(disabled, ModModule.THREADING_CHUNKIO,
+                ModModule.FIXES_GENERAL_THREADING_ISSUES, ModModule.FIXES_WORLDGEN_THREADING_ISSUES);
+        requires(disabled, ModModule.THREADING_WORLDGEN,
+                ModModule.FIXES_GENERAL_THREADING_ISSUES, ModModule.FIXES_WORLDGEN_THREADING_ISSUES);
+        requires(disabled, ModModule.THREADING_LIGHTING, ModModule.FIXES_GENERAL_THREADING_ISSUES);
 
         Set<String> offSwitches = new HashSet<>();
         if (!config.getBoolean("optsworldgenvanilla.optimizeAquifer", true,
@@ -135,9 +148,33 @@ public final class Settings {
             offSwitches.add("optschunkio.sync.");
         }
 
+        boolean threadedFeatures = config.getBoolean("threadingworldgen.allowThreadedFeatures", true,
+                "Generate decorations (trees, ores...) in parallel; turn off if a mod's decorations misbehave");
+        boolean reduceLocks = config.getBoolean("threadingworldgen.reduceLockRadius", true,
+                "Let steps run closer to each other; turn off if a mod writes far from the chunk it generates");
+        boolean asyncScheduling = config.getBoolean("threadingworldgen.asyncScheduling", true,
+                "Prepare the steps off the server thread");
+
         return new Settings(threads, offSwitches, disabled, debug,
                 counters && !disabled.containsKey(ModModule.BASE), stall, buffer, enforceRandom, softLimit, hardLimit,
-                streamVersion, hideSync);
+                streamVersion, hideSync, threadedFeatures, reduceLocks, asyncScheduling);
+    }
+
+    /** C2ME's defaults (ioSystem.replaceImpl, threadedWorldGen.enabled). */
+    private static int minimumThreads(ModModule module) {
+        return switch (module) {
+            case REWRITES_CHUNKIO -> 2;
+            case THREADING_WORLDGEN -> 3;
+            default -> 0;
+        };
+    }
+
+    private static void requires(Map<ModModule, String> disabled, ModModule module, ModModule... needed) {
+        for (ModModule other : needed) {
+            if (disabled.containsKey(other)) {
+                disabled.putIfAbsent(module, "needs " + other.id);
+            }
+        }
     }
 
     private static String comment(ModModule module) {
@@ -158,6 +195,8 @@ public final class Settings {
             case OPTS_CHUNKIO -> "Chunk compression choice, optional unsynchronized writes, cap on the writer's cache";
             case THREADING_CHUNKIO -> "Reads chunks into game objects and writes them back on the mod's worker threads; "
                     + "Forge events and capabilities stay on the server thread";
+            case THREADING_WORLDGEN -> "Generates several chunks at once on the mod's worker threads";
+            case THREADING_LIGHTING -> "Gives the light of each level a thread of its own";
         };
     }
 
@@ -180,6 +219,18 @@ public final class Settings {
 
     public boolean hideSyncDiskWrites() {
         return hideSyncDiskWrites;
+    }
+
+    public boolean allowThreadedFeatures() {
+        return allowThreadedFeatures;
+    }
+
+    public boolean reduceLockRadius() {
+        return reduceLockRadius;
+    }
+
+    public boolean asyncScheduling() {
+        return asyncScheduling;
     }
 
     public ThreadCount threads() {

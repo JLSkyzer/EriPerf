@@ -237,3 +237,41 @@ le module tel quel : ce qui exécute du code de mods reste sur le fil du serveur
 
 - Un mod qui injecte du code dans `ChunkSerializer.read` ou `write` le verra s'exécuter sur un fil du mod, comme avec C2ME.
 - Les pièces de structure d'un mod sont désormais relues hors du fil du serveur (leur écriture y reste).
+
+## E6 : threading-worldgen et threading-lighting
+
+### Pas porté
+
+- `debug.StacktraceRecorder` et `MixinChunkRegion` : un outil de débogage de C2ME, éteint par défaut.
+- `CurrentWorldGenState` : ne sert qu'aux optimisations d'accès aux chunks (E7).
+
+### Porté autrement
+
+- **Aucune méthode écrasée** : `ChunkStatus.generate` et `ChunkMap.schedule` sont enveloppés, les compteurs du mod et le
+  `getOrScheduleFuture` d'E3 restent en place.
+- **`SPAWN` une étape à la fois** (C2ME la lance en parallèle) : elle émet des évènements Forge d'apparition, que les mods
+  reçoivent aujourd'hui un par un. Une étape ajoutée par un autre mod est traitée de même.
+- **Chargement** : un `schedule(EMPTY)` demandé hors du fil du serveur y est renvoyé.
+- **Annulation** : le `ChunkHolder` est laissé sur le chunk jusqu'au départ de l'étape, au lieu d'être passé d'une
+  lambda à l'autre (leurs noms et l'ordre de leurs paramètres diffèrent entre le jeu de développement et le jeu livré).
+- **`FULL` sans verrou ni place d'exécution** (C2ME garde les deux) : l'étape ne fait que passer la main au fil du
+  serveur, et un mod qui demande un chunk voisin depuis un évènement de chargement gelait le serveur. La promesse se
+  termine sur le fil du serveur, comme dans le jeu.
+- **Lecture des chunks sur des fils à part** (module `rewrites-chunkio`) : les étapes de génération attendent ces
+  lectures (raccord de terrain, structures) et pouvaient occuper tous les fils dont les lectures avaient besoin.
+- **Ordonnanceur** : une étape dont les voisins sont pris est mise de côté et les suivantes passent ; C2ME arrête la
+  distribution à cette étape. Une étape qui lève une exception rend ses chunks (chez C2ME ils restent pris).
+- La file « une étape à la fois » remplace la bibliothèque `asyncutil`.
+- Les étapes de lumière ne rendent plus de place d'exécution qu'elles n'ont pas prise (C2ME élargit sa limite à chacune).
+- **Dépendances** : `threading-worldgen`, `threading-chunkio` et `threading-lighting` se coupent quand un correctif qui
+  les protège est coupé. Chez C2ME les correctifs ne peuvent pas l'être. `fixes-worldgen-vanilla-bugs` reste
+  désactivable : il ne protège aucun fil.
+
+### Changements de comportement connus
+
+- Les étapes de génération s'exécutent sur plusieurs fils à la fois : un mod qui ajoute une décoration, une structure ou un
+  générateur non prévu pour cela peut échouer. `threadingworldgen.allowThreadedFeatures=false` remet les décorations une
+  par une ; `threadingworldgen.enabled=false` rend la génération du jeu.
+- Un évènement Forge émis pendant la génération peut être reçu sur plusieurs fils en même temps, y compris les
+  évènements d'apparition des créatures de structures posées par les décorations ; seuls ceux de l'étape `SPAWN` restent
+  un à un.

@@ -10,7 +10,9 @@ public enum ModModule {
     FIXES_WORLDGEN_THREADING_ISSUES("fixes-worldgen-threading-issues", "fixesworldgenthreadingissues"),
     FIXES_WORLDGEN_VANILLA_BUGS("fixes-worldgen-vanilla-bugs", "fixesworldgenvanillabugs"),
     REWRITES_CHUNKIO("rewrites-chunkio", "rewriteschunkio"), OPTS_CHUNKIO("opts-chunkio", "optschunkio"),
-    THREADING_CHUNKIO("threading-chunkio", "threadingchunkio");
+    THREADING_CHUNKIO("threading-chunkio", "threadingchunkio"),
+    THREADING_WORLDGEN("threading-worldgen", "threadingworldgen"),
+    THREADING_LIGHTING("threading-lighting", "threadinglighting");
 
     public final String id;
     /** Config section and mixin sub-package. */

@@ -75,7 +75,16 @@
     "threadingchunkio.MixinIOWorker",
     "threadingchunkio.MixinLevelChunk",
     "threadingchunkio.MixinProtoChunk",
-    "threadingchunkio.MixinSectionStorage"
+    "threadingchunkio.MixinSectionStorage",
+    "threadinglighting.MixinChunkMap",
+    "threadinglighting.MixinThreadedLevelLightEngine",
+    "threadingworldgen.MixinChunkAccess",
+    "threadingworldgen.MixinChunkGenerator",
+    "threadingworldgen.MixinChunkMap",
+    "threadingworldgen.MixinChunkStatus",
+    "threadingworldgen.MixinLoggerChunkProgressListener",
+    "threadingworldgen.MixinNoiseBasedChunkGenerator",
+    "threadingworldgen.MixinServerChunkCache"
   ],
   "injectors": {"defaultRequire": 1}
 }

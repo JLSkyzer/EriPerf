@@ -5,6 +5,7 @@
 package fr.eriniumgroup.eriperf.rewrites.chunkio;
 
 import com.google.common.base.Preconditions;
+import fr.eriniumgroup.eriperf.base.Settings;
 import fr.eriniumgroup.eriperf.base.WorkerPool;
 import fr.eriniumgroup.eriperf.opts.chunkio.ChunkCompression;
 import net.minecraft.nbt.CompoundTag;
@@ -16,6 +17,7 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
 
 /**
  * Stands where the game puts its {@link IOWorker}: same type, same calls, but everything goes to a {@link StorageThread}.
@@ -27,8 +29,16 @@ public final class StorageIOWorker extends IOWorker {
 
     public StorageIOWorker(Path directory, boolean sync, String name) {
         super(null, sync, name);
-        this.backend = new StorageThread(new GameRegions(directory, sync), name, WorkerPool.get(),
+        this.backend = new StorageThread(new GameRegions(directory, sync), name, Readers.POOL, WorkerPool.get(),
                 ChunkCompression.current());
+    }
+
+    /**
+     * Chunk data is read on threads of its own, shared by every level: generation steps on the worker threads wait for
+     * these reads (old chunks to blend with, structures), and could otherwise hold every thread the reads need.
+     */
+    private static final class Readers {
+        static final ExecutorService POOL = WorkerPool.create(Settings.get().threads().threads(), "reader");
     }
 
     @Override

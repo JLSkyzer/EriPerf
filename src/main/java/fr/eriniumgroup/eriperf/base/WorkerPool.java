@@ -25,9 +25,13 @@ public final class WorkerPool {
     }
 
     public static ExecutorService create(int threads) {
+        return create(threads, "worker");
+    }
+
+    public static ExecutorService create(int threads, String role) {
         AtomicLong serial = new AtomicLong();
         ThreadFactory factory = task -> {
-            Thread thread = new Thread(GROUP, task, "EriPerf worker #" + serial.incrementAndGet());
+            Thread thread = new Thread(GROUP, task, "EriPerf " + role + " #" + serial.incrementAndGet());
             thread.setDaemon(true);
             thread.setPriority(Thread.NORM_PRIORITY - 1);
             return thread;
