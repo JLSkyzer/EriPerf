@@ -15,13 +15,15 @@ compteurs, commande `/eriperf`) et ses quatre modules d'optimisation sans parall
 `fixes-worldgen-vanilla-bugs`), qui protègent le code du jeu contre les accès depuis plusieurs fils, et les deux modules
 du disque (`rewrites-chunkio` : un fil de stockage qui remplace l'écrivain du jeu ; `opts-chunkio`), et le premier module
 parallèle, `threading-chunkio` : la lecture et l'écriture des données d'un chunk se font sur les fils du mod, tout ce qui
-appelle du code de mods restant sur le fil du serveur. Au rechargement d'un monde, mesuré sur un mini PC :
-environ 2,6 fois plus de chunks par seconde, avec des ticks plus longs pendant le chargement. Le monde généré
-est le même qu'avec le jeu seul (trois dimensions comparées), sauf avec `fixes-worldgen-vanilla-bugs` (voir
-`docs/mesures.md`). Gain mesuré, un mini PC, serveur dédié : génération environ +8 % de chunks par seconde, CPU
-par chunk -4 % ; il vient presque entièrement de `opts-allocs`. Détails et réserves : `docs/mesures.md`. Ce qui diffère
-de C2ME, et pourquoi : `docs/ecarts-c2me.md`. **Le calcul parallèle de la génération, d'où C2ME tire l'essentiel de son
-gain, n'est pas encore porté.**
+appelle du code de mods restant sur le fil du serveur. Puis la génération parallèle : `threading-worldgen` (plusieurs
+chunks générés à la fois) et `threading-lighting` (un fil de lumière par monde).
+
+Mesuré sur un mini PC à 8 cœurs, serveur dédié, contre le jeu seul : génération 1,8 fois plus de chunks par seconde,
+rechargement d'un monde 4,5 fois plus. Détails et réserves : `docs/mesures.md`. Le monde généré est le même qu'avec le
+jeu seul aux variations près que le jeu a déjà d'un lancement à l'autre (trois dimensions comparées), sauf avec
+`fixes-worldgen-vanilla-bugs`. Ce qui diffère de C2ME, et pourquoi : `docs/ecarts-c2me.md`. **La compatibilité avec
+d'autres mods n'est pas encore éprouvée** : la génération parallèle envoie les évènements de génération depuis
+plusieurs fils à la fois.
 
 ## Construire
 
@@ -59,6 +61,11 @@ commentaire donne la valeur par défaut.
 | `fixesworldgenthreadingissues.enforceSafeWorldRandomAccess` | `true` | Fait planter tout accès au hasard de `ServerLevel` depuis un autre fil que celui du serveur ; à couper si un autre mod le fait |
 | `rewriteschunkio.enabled` | `true` avec au moins 2 fils de calcul, sinon `false` | Remplace le lecteur et l'écrivain de chunks du jeu par un fil de stockage ; mêmes fichiers de région |
 | `threadingchunkio.enabled` | `true` | Lecture et écriture des données de chunk hors du fil du serveur. Un chunk illisible est régénéré comme avec le jeu seul, et ses données sont copiées dans `<monde>/eriperf-unreadable-chunks/` |
+| `threadingworldgen.enabled` | `true` avec au moins 3 fils de calcul, sinon `false` | Génère plusieurs chunks à la fois sur les fils du mod. Les évènements Forge de génération arrivent alors depuis plusieurs fils en même temps |
+| `threadingworldgen.allowThreadedFeatures` | `true` | Décorations (arbres, minerais, structures placées) en parallèle ; `false` les remet une par une, si un autre mod ne le supporte pas |
+| `threadingworldgen.reduceLockRadius` | `true` | Chaque étape réserve moins de chunks voisins ; plus de chunks avancent ensemble |
+| `threadingworldgen.asyncScheduling` | `true` | L'ordonnancement des étapes se fait sur les fils du mod plutôt que sur le fil du serveur |
+| `threadinglighting.enabled` | `true` | Un fil propre à chaque monde pour la lumière |
 | `optschunkio.enabled` | `true` | Compression au choix, plafond du cache de l'écrivain du jeu |
 | `optschunkio.chunkStreamVersion` | `-1` | Compression des chunks écrits : `-1` celle du jeu, `1` gzip, `2` zlib, `3` aucune |
 | `optschunkio.hideSyncDiskWrites` | `false` | `true` ignore `sync-chunk-writes` comme C2ME ; plus rapide, mais une coupure de courant peut abîmer les fichiers |

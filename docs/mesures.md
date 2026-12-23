@@ -425,6 +425,64 @@ Chaque lancement relit, sans joueur, deux fois les quatre zones d'un même monde
   manches vont dans le même sens avec un écart bien plus grand que leur dispersion.
 - Lecture seule d'un monde déjà généré : ce n'est pas un gain de génération.
 
+## E6 : génération parallèle et fil de lumière (23/12/2026)
+
+Mod d'E6 (`4e454a1`) : `threading-worldgen` et `threading-lighting`. Mini PC, Forge 47.4.23, Java 17.0.21, serveur
+dédié, `-Xmx8G`, 7 fils de travail.
+
+### Preuves que rien n'est cassé
+
+- **Monde** : `tools/check-world.ps1`, trois dimensions, avant les décorations et terminé, `threads.count=7`. Cinq cas
+  sur six conformes au premier passage. L'End terminé a échoué une fois (1 037 blocs différents, 979 tolérés ;
+  recensement conforme), puis a été conforme deux fois sur deux (478 et 348). Un témoin avec `threading-worldgen` coupé
+  donne 620 avec les mêmes chunks en exemple : bruit de l'ordre de décoration.
+- **Une heure sur le serveur de production** (jar construit) : zones forcées et relâchées dans les trois dimensions,
+  anciennes zones relues, sauvegardes forcées. 247 808 chunks neufs demandés, 33 792 relus, 68,8 chunks/s, pire attente
+  d'une commande 7,5 s, arrêt propre, aucune ligne ERROR ni FATAL, aucune exception, aucune étape de génération restée
+  ouverte. 116 avertissements « Can't keep up » : le banc charge 256 chunks d'un seul coup sur le fil du serveur.
+- **Évènements Forge** (mod témoin, jar final, `-Xmx4G`, 3 fils) : capability attachée, `ChunkEvent.Load` et
+  `ChunkEvent.Unload` reçus 25 201 fois chacun, les mêmes nombres qu'avant les corrections de la relecture.
+
+### Débit : sans le mod, sans E6, mod complet
+
+Trois manches, ordre tourné, essais seuls sur la machine (verrou sensible). « Sans E6 » : le mod avec
+`threadingworldgen.enabled=false` et `threadinglighting.enabled=false`. Par lancement, 22 368 chunks générés et 44 736
+relus.
+
+| Génération (chunks/s) | Sans le mod | Sans E6 | Mod complet |
+|---|---|---|---|
+| Un nombre par lancement | 39,9 · 40,6 · 40,4 | 43,9 · 44,4 · 43,3 | 72,0 · 73,6 · 73,1 |
+| **Total** | **40,3** | **43,9** | **72,9** |
+| Cœurs occupés par le jeu | 4,1 | 4,2 | 7,6 |
+| CPU par chunk, tous fils (ms) | 96 | 90 | 99 |
+| Tick p95 médian (ms) | 18,5 | 21,4 | 22,0 |
+
+| Rechargement (chunks/s) | Sans le mod | Sans E6 | Mod complet |
+|---|---|---|---|
+| Un nombre par lancement | 384 · 388 · 380 | 926 · 910 · 896 | 1 793 · 1 696 · 1 720 |
+| **Total** | **384** | **910** | **1 735** |
+| Cœurs occupés par le jeu | 2,8 | 6,9 | 9,2 |
+| Tick p95 médian (ms) | 93 | 144 | **53** |
+
+Lecture :
+
+- **Génération : + 66 % avec E6**, soit 1,8 fois le jeu seul. Le processeur est le plafond : 7,6 cœurs occupés sur une
+  machine qui en a 8 physiques. Le calcul par chunk coûte 10 % de plus qu'à un seul fil (cœurs partagés).
+- **Rechargement : presque deux fois plus rapide qu'avec le mod sans E6, et 4,5 fois le jeu seul.** Les ticks pendant
+  le chargement retombent à 53 ms au p95, contre 144 sans E6. Les deux modules d'E6 ne sont pas mesurés séparément.
+- **Objectifs** : le débit au rechargement est largement atteint ; « 95 % des ticks sous 50 ms au rechargement » ne
+  l'est pas encore tout à fait (53 ms) ; **« génération × 2,5 » n'est pas atteint** (× 1,8 sur cette machine).
+- Les passes de rechargement du mod complet durent environ 3 secondes : elles sont courtes pour une mesure. Six de ses
+  24 passes ont été rejetées pour charge extérieure (6 à 16 % de la machine, cinq dans la troisième manche) ; elles
+  sont comptées, et les trois manches restent groupées à 6 % près. Aucune passe de génération n'a été rejetée.
+- Les journaux montrent des lignes ERROR « setBlock in a far chunk » (`large_dripstone`, un même chunk) : elles
+  viennent du jeu, présentes aussi sans le mod et dès le 15/12.
+
+**À éclaircir** : le 13/12, le jeu seul générait à 70-74 chunks/s sur cette même machine, avec 52 ms de CPU par chunk ;
+depuis le 15/12 il en coûte environ 89 ms (38 à 44 chunks/s), avec ou sans le mod. Cause inconnue. Les comparaisons
+d'un même jour restent valables ; les débits absolus du mini PC ne disent rien de ce que la machine peut faire au mieux.
+
 ## Pas encore mesuré
 
-Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures.
+Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures ; `threads.count` au-delà de la
+formule ; génération parallèle sur le Ryzen 7 5800X.
