@@ -202,3 +202,38 @@ Les fichiers de région gardent leur format : un monde écrit avec le mod se rel
   l'écriture des régions coûtent environ le double de CPU ; `opts-chunkio` n'y ajoute rien de mesurable
   (voir `mesures.md`). Cause : le fil de stockage écrit au fil de l'eau, là où l'`IOWorker` du jeu attend un temps mort ;
   2,5 fois plus de chunks sont donc écrits pendant le chargement, pour le même total. Comme chez C2ME.
+
+## E5 : threading-chunkio
+
+Ce que Forge ajoute au jeu (évènements publiés dans la lecture et l'écriture d'un chunk, capabilities) interdit de reprendre
+le module tel quel : ce qui exécute du code de mods reste sur le fil du serveur.
+
+### Pas porté
+
+- `gc_free_serializer` : ne sert qu'avec `rewrites-chunk-serializer` (E9).
+- `MixinChunkRegion` et l'attente différée avant le statut `FULL` : les points d'intérêt sont appliqués avant de rendre le chunk.
+- `MixinSerializingRegionBasedStorage.update` : la colonne de points d'intérêt est remplie par la méthode du jeu (`readColumn`).
+- Le contrôle « Already scheduled » (aide au débogage de C2ME) et `chunkToType` synchronisé (tout reste sur le fil du serveur).
+- `ioSystem.recoverFromErrors`, et l'échec du chunk qui est le défaut de C2ME : sous Forge, un chunk en échec empoisonne sa
+  sauvegarde, et l'arrêt du serveur peut boucler ou perdre les autres chunks. Comme le jeu seul, le chunk illisible est
+  régénéré ; en plus, une ligne ERROR le dit et ses données sont copiées dans `<monde>/eriperf-unreadable-chunks/`.
+
+### Porté autrement
+
+- **Chargement** : au lieu de réécrire `scheduleChunkLoad`, le jeu garde ses étapes. La lecture du NBT en objets se fait sur les
+  fils du mod ; son étape sur le fil du serveur reçoit le chunk déjà construit. Points d'intérêt, `AttachCapabilitiesEvent`,
+  lecture des capabilities et `ChunkDataEvent.Load` sont faits à ce moment, dans l'ordre du jeu.
+- **Sauvegarde au déchargement** : sont copiés sur le fil du serveur les blocs-entités, les capabilities, les ticks prévus,
+  les structures et la lumière. `ChunkSerializer.write` tourne sur un fil du mod, puis la méthode `save` du jeu reprend sur le
+  fil du serveur (évènement `ChunkDataEvent.Save`, écriture). `level.unload` attend ce moment : l'ordre Unload, Save, retrait
+  des blocs-entités est celui du jeu, quelques millisecondes plus tard.
+- **Un chargement attend la sauvegarde en cours du même chunk** (C2ME ne le fait pas et peut relire l'ancienne version).
+  `/save-all flush` et l'arrêt attendent les sauvegardes en cours.
+- **Raccord de terrain** : la recherche des vieux chunks est lancée au chargement, comme chez C2ME ; un chunk pour lequel elle
+  n'a pas été lancée la fait à la demande comme le jeu, au lieu de répondre « non ».
+- **Fil de l'écrivain du jeu** : chaque `IOWorker` a le sien ; avec `rewrites-chunkio`, aucun écrivain du jeu ne sert.
+
+### Changements de comportement connus
+
+- Un mod qui injecte du code dans `ChunkSerializer.read` ou `write` le verra s'exécuter sur un fil du mod, comme avec C2ME.
+- Les pièces de structure d'un mod sont désormais relues hors du fil du serveur (leur écriture y reste).

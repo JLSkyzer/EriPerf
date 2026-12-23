@@ -143,6 +143,9 @@ public final class BenchMod {
         phases = phasesOf(mode);
         sampler.start();
         MinecraftForge.EVENT_BUS.register(this);
+        if (Boolean.getBoolean("bench.witness")) {
+            Witness.start();
+        }
         // SoloDriver touche aux classes du client : il n'est chargé que là.
         if (FMLEnvironment.dist == Dist.CLIENT && Boolean.getBoolean("bench.solo")) {
             SoloDriver.start(frames, () -> finished);

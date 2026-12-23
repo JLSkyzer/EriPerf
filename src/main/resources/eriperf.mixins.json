@@ -64,7 +64,18 @@
     "rewriteschunkio.RegionFileStorageAccess",
     "optschunkio.cache.MixinIOWorker",
     "optschunkio.compression.MixinRegionFile",
-    "optschunkio.sync.MixinRegionFileStorage"
+    "optschunkio.sync.MixinRegionFileStorage",
+    "threadingchunkio.BlenderAccessor",
+    "threadingchunkio.ChunkSerializerInvoker",
+    "threadingchunkio.ChunkStorageAccessor",
+    "threadingchunkio.IOWorkerInvoker",
+    "threadingchunkio.MixinBlender",
+    "threadingchunkio.MixinChunkMap",
+    "threadingchunkio.MixinChunkSerializer",
+    "threadingchunkio.MixinIOWorker",
+    "threadingchunkio.MixinLevelChunk",
+    "threadingchunkio.MixinProtoChunk",
+    "threadingchunkio.MixinSectionStorage"
   ],
   "injectors": {"defaultRequire": 1}
 }

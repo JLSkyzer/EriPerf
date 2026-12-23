@@ -27,7 +27,8 @@ public final class Settings {
             "cavetweaks", List.of("optsworldgenvanilla.optimizeAquifer"),
             "lithium", List.of("optsallocs.fastNbtMaps"),
             "canary", List.of("optsallocs.fastNbtMaps"),
-            "radium", List.of("optsallocs.fastNbtMaps"));
+            "radium", List.of("optsallocs.fastNbtMaps"),
+            "radon", List.of("threadingchunkio.enabled"));
 
     private final ThreadCount threads;
     private final Set<String> offSwitches;
@@ -155,6 +156,8 @@ public final class Settings {
             case REWRITES_CHUNKIO -> "Replaces the game's chunk reader and writer by one thread of its own, with the same files. "
                     + "On by default only with at least 2 worker threads";
             case OPTS_CHUNKIO -> "Chunk compression choice, optional unsynchronized writes, cap on the writer's cache";
+            case THREADING_CHUNKIO -> "Reads chunks into game objects and writes them back on the mod's worker threads; "
+                    + "Forge events and capabilities stay on the server thread";
         };
     }
 

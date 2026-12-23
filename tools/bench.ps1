@@ -60,7 +60,9 @@ param(
     # Prend et libère le verrou sans rien lancer ni écrire ailleurs.
     [switch]$DryRun,
     # Avec -DryRun : le lancement simulé échoue, pour vérifier que le verrou est rendu.
-    [switch]$SimulateFailure
+    [switch]$SimulateFailure,
+    # Essai de fonctionnement : lancer même si un autre Minecraft tourne (BENCH_SHARE_MACHINE=true de même).
+    [switch]$ShareMachine
 )
 
 $ErrorActionPreference = 'Stop'
@@ -203,6 +205,7 @@ function Select-OtherMinecraft($Processes) {
 }
 
 $root = Split-Path -Parent $PSScriptRoot
+if ($env:BENCH_SHARE_MACHINE -eq 'true') { $ShareMachine = $true }
 if (-not $Tag) { $Tag = $Mode }
 if (-not $World) { $World = $Tag }
 foreach ($name in @($Tag, $World)) {
@@ -270,7 +273,8 @@ try {
         $code = 0
     } else {
         $others = @(Select-OtherMinecraft (Get-CimInstance Win32_Process -Filter "Name='java.exe' OR Name='javaw.exe'"))
-        if ($others.Count -gt 0) {
+        # -ShareMachine : essai de fonctionnement, pas une mesure ; les chiffres de ces passes ne valent rien.
+        if ($others.Count -gt 0 -and -not $ShareMachine) {
             Write-Host "Lancement refusé : un autre Minecraft tourne (pid $(($others | ForEach-Object ProcessId) -join ', '))."
             $code = 3
         } else {

@@ -47,7 +47,7 @@ minecraft {
             "${name}" {
                 workingDirectory project.file(System.getenv('BENCH_DIR') ?: folder)
                 jvmArgs "-Xms${System.getenv('BENCH_XMX') ?: '4G'}", "-Xmx${System.getenv('BENCH_XMX') ?: '4G'}"
-                [mode: 'gen', tag: 'gen', window: '800', snapshot: 'FULL', order: '', dimension: 'overworld', id: 'manuel', tolerateload: 'false'].each { key, fallback ->
+                [mode: 'gen', tag: 'gen', window: '800', snapshot: 'FULL', order: '', dimension: 'overworld', id: 'manuel', tolerateload: 'false', witness: 'false'].each { key, fallback ->
                     property "bench.${key}", System.getenv("BENCH_${key.toUpperCase()}") ?: fallback
                 }
                 // Réglages du mod pour une mesure : BENCH_ERIPERF="optsmath.enabled=false,optsallocs.enabled=false".
