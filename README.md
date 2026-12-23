@@ -66,6 +66,12 @@ commentaire donne la valeur par défaut.
 | `threadingworldgen.reduceLockRadius` | `true` | Chaque étape réserve moins de chunks voisins ; plus de chunks avancent ensemble |
 | `threadingworldgen.asyncScheduling` | `true` | L'ordonnancement des étapes se fait sur les fils du mod plutôt que sur le fil du serveur |
 | `threadinglighting.enabled` | `true` | Un fil propre à chaque monde pour la lumière |
+| `optsscheduling.enabled` | `true` | Déchargement, sauvegarde et tâches de chunk mieux placés |
+| `optsscheduling.autoSaveMode` | `ENHANCED` | Sauvegarde au fil de l'eau : `ENHANCED` seulement quand le serveur a du temps, `VANILLA` celle du jeu (qui ne s'arrête plus quand le tick est en retard), `PERIODIC` seulement la sauvegarde complète périodique |
+| `optsscheduling.autoSaveDelayMillis` | `20000` | En `ENHANCED`, durée sans changement avant d'écrire un chunk, 10000 au moins ; un chunk qui change sans cesse est écrit après trois fois cette durée |
+| `optsscheduling.midTickChunkTasks`, `optsscheduling.midTickChunkTasksInterval` | `true`, `100000` | Tâches de chunk pendant les ticks, et intervalle minimal en nanosecondes ; coupé tout seul avec `dimthread` |
+| `optschunkaccess.enabled` | `true` | Accès aux chunks depuis d'autres fils |
+| `optschunkaccess.asyncChunkRequest` | `true` | Un chunk demandé depuis un autre fil ne fait plus attendre le fil du serveur |
 | `optschunkio.enabled` | `true` | Compression au choix, plafond du cache de l'écrivain du jeu |
 | `optschunkio.chunkStreamVersion` | `-1` | Compression des chunks écrits : `-1` celle du jeu, `1` gzip, `2` zlib, `3` aucune |
 | `optschunkio.hideSyncDiskWrites` | `false` | `true` ignore `sync-chunk-writes` comme C2ME ; plus rapide, mais une coupure de courant peut abîmer les fichiers |

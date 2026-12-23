@@ -7,6 +7,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.capabilities.Capability;
@@ -16,9 +18,12 @@ import net.minecraftforge.common.capabilities.ICapabilitySerializable;
 import net.minecraftforge.common.capabilities.RegisterCapabilitiesEvent;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.event.AttachCapabilitiesEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.ChunkDataEvent;
 import net.minecraftforge.event.level.ChunkEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.server.ServerLifecycleHooks;
@@ -33,7 +38,8 @@ import java.util.concurrent.atomic.LongAdder;
 /**
  * Témoin des évènements de chunk, activé par {@code bench.witness} : compte chaque évènement et ceux qui arrivent
  * hors du fil du serveur, attache une donnée à chaque chunk, en ajoute une à l'évènement de sauvegarde, et vérifie
- * à la relecture que les deux sont revenues. La ligne « witness: » est écrite à l'arrêt du serveur.
+ * à la relecture que les deux sont revenues. Un autre fil demande en même temps des chunks éloignés. La ligne
+ * « witness: » est écrite à l'arrêt du serveur.
  */
 final class Witness {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -43,6 +49,10 @@ final class Witness {
     });
 
     private final Map<String, LongAdder> counts = new ConcurrentHashMap<>();
+    private volatile Thread asker;
+    private Thread lastAsker;
+    private long lastTick;
+    private long longestTickGap;
 
     static void start() {
         Witness witness = new Witness();
@@ -54,6 +64,57 @@ final class Witness {
         MinecraftForge.EVENT_BUS.addListener(witness::chunkLoad);
         MinecraftForge.EVENT_BUS.addListener(witness::chunkUnload);
         MinecraftForge.EVENT_BUS.addListener(witness::stopped);
+        MinecraftForge.EVENT_BUS.addListener(witness::askFromAnotherThread);
+        MinecraftForge.EVENT_BUS.addListener(witness::tick);
+        MinecraftForge.EVENT_BUS.addListener(witness::askWhileStopping);
+    }
+
+    /** Une demande partie juste avant l'arrêt, pour un chunk pas encore généré : elle doit aboutir, comme dans le jeu. */
+    private void askWhileStopping(ServerStoppingEvent event) {
+        ServerLevel level = event.getServer().overworld();
+        lastAsker = new Thread(() -> {
+            try {
+                count(level.getChunk(5000, 5000) instanceof LevelChunk ? "stopRequest.answered" : "stopRequest.wrongAnswer");
+            } catch (RuntimeException e) {
+                LOGGER.info("witness: request made while stopping failed: {}", e.toString());
+                count("stopRequest.failed");
+            }
+        }, "witness-last-asker");
+        lastAsker.setDaemon(true);
+        lastAsker.start();
+    }
+
+    /** 16 chunks loin du reste : d'abord sans le créer (rien attendu), puis en attendant qu'il soit prêt. */
+    private void askFromAnotherThread(ServerStartedEvent event) {
+        ServerLevel level = event.getServer().overworld();
+        asker = new Thread(() -> {
+            long start = System.nanoTime();
+            for (int i = 0; i < 16; i++) {
+                int x = 3000 + i % 4 * 4;
+                int z = 3000 + i / 4 * 4;
+                ChunkAccess absent = level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
+                count(absent == null ? "request.absentIsNull" : "request.absentFound");
+                ChunkAccess chunk = level.getChunk(x, z);
+                count(chunk instanceof LevelChunk && chunk.getPos().x == x && chunk.getPos().z == z
+                        ? "request.answered" : "request.wrongAnswer");
+            }
+            LOGGER.info("witness: chunks asked from another thread in {} ms", (System.nanoTime() - start) / 1_000_000);
+        }, "witness-asker");
+        asker.setDaemon(true);
+        asker.start();
+    }
+
+    /** Le plus long intervalle entre deux ticks tant que des demandes sont en cours. */
+    private void tick(TickEvent.ServerTickEvent event) {
+        Thread running = asker;
+        if (event.phase != TickEvent.Phase.END || running == null || !running.isAlive()) {
+            return;
+        }
+        long now = System.nanoTime();
+        if (lastTick != 0) {
+            longestTickGap = Math.max(longestTickGap, now - lastTick);
+        }
+        lastTick = now;
     }
 
     private static long marker(ChunkPos pos) {
@@ -120,8 +181,16 @@ final class Witness {
     }
 
     private void stopped(ServerStoppedEvent event) {
+        try {
+            if (lastAsker != null) {
+                lastAsker.join(5_000);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
         Map<String, Long> sorted = new TreeMap<>();
         counts.forEach((name, adder) -> sorted.put(name, adder.sum()));
+        sorted.put("request.longestTickGapMillis", longestTickGap / 1_000_000);
         LOGGER.info("witness: {}", sorted);
         counts.clear();
     }

@@ -12,7 +12,9 @@ public enum ModModule {
     REWRITES_CHUNKIO("rewrites-chunkio", "rewriteschunkio"), OPTS_CHUNKIO("opts-chunkio", "optschunkio"),
     THREADING_CHUNKIO("threading-chunkio", "threadingchunkio"),
     THREADING_WORLDGEN("threading-worldgen", "threadingworldgen"),
-    THREADING_LIGHTING("threading-lighting", "threadinglighting");
+    THREADING_LIGHTING("threading-lighting", "threadinglighting"),
+    OPTS_SCHEDULING("opts-scheduling", "optsscheduling"),
+    OPTS_CHUNK_ACCESS("opts-chunk-access", "optschunkaccess");
 
     public final String id;
     /** Config section and mixin sub-package. */

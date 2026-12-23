@@ -84,7 +84,24 @@
     "threadingworldgen.MixinChunkStatus",
     "threadingworldgen.MixinLoggerChunkProgressListener",
     "threadingworldgen.MixinNoiseBasedChunkGenerator",
-    "threadingworldgen.MixinServerChunkCache"
+    "threadingworldgen.MixinServerChunkCache",
+    "optsscheduling.unload.MixinChunkMap",
+    "optsscheduling.midtick.MixinMinecraftServer",
+    "optsscheduling.midtick.MixinServerChunkCache",
+    "optsscheduling.midtick.MixinServerLevel",
+    "optsscheduling.midtick.MixinLevel",
+    "optsscheduling.autosave.disable.MixinChunkMap",
+    "optsscheduling.autosave.enhanced.MixinChunkMap",
+    "optsscheduling.autosave.enhanced.MixinMinecraftServer",
+    "optsscheduling.autosave.enhanced.MixinChunkAccess",
+    "optsscheduling.autosave.enhanced.MixinLevelChunk",
+    "optsscheduling.executor.MixinChunkMap",
+    "optsscheduling.entities.MixinEntityStorage",
+    "optsscheduling.shutdown.MixinMinecraftServer",
+    "optschunkaccess.region.MixinChunkStatus",
+    "optschunkaccess.asyncrequest.ChunkMapAccessor",
+    "optschunkaccess.asyncrequest.MixinDistanceManager",
+    "optschunkaccess.asyncrequest.MixinServerChunkCache"
   ],
   "injectors": {"defaultRequire": 1}
 }

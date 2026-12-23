@@ -275,3 +275,43 @@ le module tel quel : ce qui exécute du code de mods reste sur le fil du serveur
 - Un évènement Forge émis pendant la génération peut être reçu sur plusieurs fils en même temps, y compris les
   évènements d'apparition des créatures de structures posées par les décorations ; seuls ceux de l'étape `SPAWN` restent
   un à un.
+
+## E7 : opts-scheduling et opts-chunk-access
+
+### Pas porté
+
+- `ordering.player_move` : commenté dans C2ME, sa configuration ne charge rien.
+- La compatibilité avec `Canary` et `Radium` est à vérifier avec les mods du serveur.
+
+### Porté autrement
+
+- **Le passage au chunk complet reste dans la file du jeu** (C2ME l'exécute tout de suite) : il émet `ChunkEvent.Load`, et
+  un mod qui demande un chunk à ce moment-là rentrerait dans la mise à jour des tickets en cours. Les trois autres petites
+  étapes et la mise en tick des entités sont exécutées tout de suite, comme dans C2ME, sans écraser de méthode.
+- **Chunks à décharger** : une table ordonnée de fastutil remplace celle de C2ME, qui repose sur un `HashSet`.
+- **Sauvegarde `ENHANCED`** : seules les écritures du drapeau « à sauvegarder » mettent un chunk en file (C2ME écoute aussi
+  les lectures). `/save-off` arrête aussi cette sauvegarde, ce que C2ME ne fait pas. Un chunk qui change sans cesse
+  est écrit 60 s après son premier changement (trois fois `autoSaveDelayMillis`) : C2ME ne l'écrit qu'à la sauvegarde
+  complète. Le délai ne descend pas sous 10 s, l'intervalle que le jeu impose entre deux écritures d'un chunk.
+- **Tâches pendant les ticks** : C2ME et le mod comptent l'intervalle depuis la fin de la tâche.
+- **Entités lues** : construites parmi les tâches de chunk comme dans C2ME, mais le `flush` du stockage des entités
+  exécute celles qui attendent encore, comme le jeu le fait avec sa propre file. La boucle de sauvegarde de C2ME
+  (`ITryFlushable`) n'est donc pas portée : `saveAll` du jeu se termine seul.
+- **Chunk demandé depuis un autre fil** : un ticket est posé même si le chunk est déjà voulu par le jeu, qui peut y
+  renoncer avant qu'il soit prêt. La liste des voisins d'une étape de génération n'est utilisée que pour le même monde
+  (C2ME ne compare pas les dimensions). Voisin présent mais pas assez avancé : la réponse est « absent » si la demande
+  ne veut pas le créer (C2ME attend, et peut ne jamais finir) ; sinon la demande part quand même, avec une ligne
+  d'avertissement au journal.
+- **Ticket d'une demande pendant l'arrêt** : gardé, comme celui que le jeu pose pour ces demandes. C2ME le laisse
+  retirer à chaque tour de l'arrêt : la demande échoue, et depuis une étape de génération l'arrêt ne finit plus.
+- **Mod `dimthread`** : `optsscheduling.midTickChunkTasks` est coupé.
+
+### Changements de comportement connus
+
+- Des tâches de chunk s'exécutent au milieu des ticks d'entités, de blocs et de chunks : les chunks arrivent plus tôt, et
+  un tick peut durer plus longtemps pendant qu'ils arrivent. `optsscheduling.midTickChunkTasks=false` l'éteint.
+- Le déchargement et l'écriture des chunks abandonnés ne sont plus étalés sur plusieurs ticks. En mode `VANILLA`, la
+  sauvegarde du jeu (20 chunks par tick au plus) ne s'arrête donc plus quand le tick est en retard, comme avec C2ME.
+- En mode `ENHANCED`, un chunk est écrit quand il n'a plus changé depuis 20 s et que le serveur a du temps libre. Un
+  serveur qui n'en a jamais n'écrit qu'aux déchargements et aux sauvegardes complètes (tous les 6000 ticks, soit
+  5 minutes à 20 ticks par seconde).

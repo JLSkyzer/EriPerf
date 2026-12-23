@@ -155,6 +155,56 @@ class SettingsTest {
         assertTrue(worldgen.enabled(ModModule.THREADING_LIGHTING));
     }
 
+    private static final String SCHEDULING = "fr.eriniumgroup.eriperf.mixin.optsscheduling.";
+    private static final String ASYNC_REQUEST =
+            "fr.eriniumgroup.eriperf.mixin.optschunkaccess.asyncrequest.MixinServerChunkCache";
+
+    @Test
+    void schedulingStartsWithC2MEsValues() throws IOException {
+        Settings settings = read(null, Map.of());
+
+        assertEquals(Settings.AutoSaveMode.ENHANCED, settings.autoSaveMode());
+        assertEquals(20_000, settings.autoSaveDelayMillis());
+        assertEquals(100_000, settings.midTickChunkTasksInterval());
+        assertTrue(settings.mixinEnabled(SCHEDULING + "midtick.MixinLevel"));
+        assertTrue(settings.mixinEnabled(SCHEDULING + "autosave.disable.MixinChunkMap"));
+        assertTrue(settings.mixinEnabled(SCHEDULING + "autosave.enhanced.MixinChunkMap"));
+        assertTrue(settings.mixinEnabled(ASYNC_REQUEST));
+    }
+
+    @Test
+    void theAutoSaveDelayIsNotShorterThanTheGamesOwnWaitBetweenTwoSaves() throws IOException {
+        Settings settings = read("version = 1\n[optsscheduling]\nautoSaveDelayMillis = 0\n", Map.of());
+
+        assertTrue(settings.autoSaveDelayMillis() >= 10_000);
+    }
+
+    @Test
+    void theAutoSaveModeChoosesItsMixins() throws IOException {
+        Settings vanilla = read("version = 1\n[optsscheduling]\nautoSaveMode = \"VANILLA\"\n", Map.of());
+        Files.delete(dir.resolve("eriperf.toml"));
+        Settings periodic = read("version = 1\n[optsscheduling]\nautoSaveMode = \"PERIODIC\"\n", Map.of());
+
+        assertFalse(vanilla.mixinEnabled(SCHEDULING + "autosave.disable.MixinChunkMap"));
+        assertFalse(vanilla.mixinEnabled(SCHEDULING + "autosave.enhanced.MixinChunkMap"));
+        assertTrue(periodic.mixinEnabled(SCHEDULING + "autosave.disable.MixinChunkMap"));
+        assertFalse(periodic.mixinEnabled(SCHEDULING + "autosave.enhanced.MixinChunkMap"));
+        assertTrue(periodic.mixinEnabled(SCHEDULING + "midtick.MixinLevel"));
+    }
+
+    @Test
+    void midTickChunkTasksAndTheAsyncRequestCanEachBeTurnedOff() throws IOException {
+        Settings byFile = read("version = 1\n[optsscheduling]\nmidTickChunkTasks = false\n"
+                + "[optschunkaccess]\nasyncChunkRequest = false\n", Map.of());
+        Files.delete(dir.resolve("eriperf.toml"));
+        Settings byMod = read("version = 1\n", Map.of("optsscheduling.midTickChunkTasks", "dimthread"));
+
+        assertFalse(byFile.mixinEnabled(SCHEDULING + "midtick.MixinLevel"));
+        assertFalse(byFile.mixinEnabled(ASYNC_REQUEST));
+        assertTrue(byFile.mixinEnabled(SCHEDULING + "autosave.enhanced.MixinChunkMap"));
+        assertFalse(byMod.mixinEnabled(SCHEDULING + "midtick.MixinLevel"));
+    }
+
     @Test
     void turningBaseOffTurnsEveryModuleOff() throws IOException {
         Settings settings = read("version = 1\n[base]\nenabled = false\n", Map.of());

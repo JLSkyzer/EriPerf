@@ -28,7 +28,18 @@ public final class Settings {
             "lithium", List.of("optsallocs.fastNbtMaps"),
             "canary", List.of("optsallocs.fastNbtMaps"),
             "radium", List.of("optsallocs.fastNbtMaps"),
-            "radon", List.of("threadingchunkio.enabled"));
+            "radon", List.of("threadingchunkio.enabled"),
+            "dimthread", List.of("optsscheduling.midTickChunkTasks"));
+
+    /** How changed chunks are saved between two full saves. */
+    public enum AutoSaveMode {
+        /** The game's: a few chunks on every tick. */
+        VANILLA,
+        /** Only while the server has time to spare, and only chunks left alone for a while. */
+        ENHANCED,
+        /** Only the full save the game does every few minutes. */
+        PERIODIC
+    }
 
     private final ThreadCount threads;
     private final Set<String> offSwitches;
@@ -45,12 +56,16 @@ public final class Settings {
     private final boolean allowThreadedFeatures;
     private final boolean reduceLockRadius;
     private final boolean asyncScheduling;
+    private final long midTickChunkTasksInterval;
+    private final AutoSaveMode autoSaveMode;
+    private final long autoSaveDelayMillis;
 
     private Settings(ThreadCount threads, Set<String> offSwitches, Map<ModModule, String> disabled,
                      Set<ModModule> debug, boolean counters, int stallSeconds, int eventBuffer,
                      boolean enforceSafeWorldRandomAccess, long chunkDataCacheSoftLimit, long chunkDataCacheLimit,
                      int chunkStreamVersion, boolean hideSyncDiskWrites, boolean allowThreadedFeatures, boolean reduceLockRadius,
-                     boolean asyncScheduling) {
+                     boolean asyncScheduling, long midTickChunkTasksInterval, AutoSaveMode autoSaveMode,
+                     long autoSaveDelayMillis) {
         this.threads = threads;
         this.offSwitches = offSwitches;
         this.disabled = disabled;
@@ -66,6 +81,9 @@ public final class Settings {
         this.allowThreadedFeatures = allowThreadedFeatures;
         this.reduceLockRadius = reduceLockRadius;
         this.asyncScheduling = asyncScheduling;
+        this.midTickChunkTasksInterval = midTickChunkTasksInterval;
+        this.autoSaveMode = autoSaveMode;
+        this.autoSaveDelayMillis = autoSaveDelayMillis;
     }
 
     public static Settings get() {
@@ -155,9 +173,34 @@ public final class Settings {
         boolean asyncScheduling = config.getBoolean("threadingworldgen.asyncScheduling", true,
                 "Prepare the steps off the server thread");
 
+        if (!config.getBoolean("optsscheduling.midTickChunkTasks", true,
+                "Run a waiting chunk task now and then while the server ticks entities, blocks and chunks: chunks arrive "
+                        + "sooner on a busy server, at the price of longer ticks while they do")) {
+            offSwitches.add("optsscheduling.midtick.");
+        }
+        long midTickInterval = config.getLong("optsscheduling.midTickChunkTasksInterval", 100_000, 1, Long.MAX_VALUE,
+                "Nanoseconds at least between two of those tasks");
+        AutoSaveMode autoSave = config.getEnum("optsscheduling.autoSaveMode", AutoSaveMode.ENHANCED,
+                "ENHANCED saves changed chunks while the server has time to spare, VANILLA as the game does on every "
+                        + "tick, PERIODIC only with the full save every few minutes");
+        long autoSaveDelay = config.getLong("optsscheduling.autoSaveDelayMillis", 20_000, 10_000, Long.MAX_VALUE,
+                "ENHANCED only: milliseconds a chunk is left alone before it is saved; one that keeps changing is saved "
+                        + "after three times as long");
+        if (autoSave == AutoSaveMode.VANILLA) {
+            offSwitches.add("optsscheduling.autosave.");
+        } else if (autoSave == AutoSaveMode.PERIODIC) {
+            offSwitches.add("optsscheduling.autosave.enhanced.");
+        }
+        if (!config.getBoolean("optschunkaccess.asyncChunkRequest", true,
+                "A chunk asked for from another thread no longer makes the server thread wait for it; turn off if a "
+                        + "mod misbehaves")) {
+            offSwitches.add("optschunkaccess.asyncrequest.");
+        }
+
         return new Settings(threads, offSwitches, disabled, debug,
                 counters && !disabled.containsKey(ModModule.BASE), stall, buffer, enforceRandom, softLimit, hardLimit,
-                streamVersion, hideSync, threadedFeatures, reduceLocks, asyncScheduling);
+                streamVersion, hideSync, threadedFeatures, reduceLocks, asyncScheduling, midTickInterval, autoSave,
+                autoSaveDelay);
     }
 
     /** C2ME's defaults (ioSystem.replaceImpl, threadedWorldGen.enabled). */
@@ -197,6 +240,8 @@ public final class Settings {
                     + "Forge events and capabilities stay on the server thread";
             case THREADING_WORLDGEN -> "Generates several chunks at once on the mod's worker threads";
             case THREADING_LIGHTING -> "Gives the light of each level a thread of its own";
+            case OPTS_SCHEDULING -> "When chunk work is done: unloading, saving, tasks between two ticks and during them";
+            case OPTS_CHUNK_ACCESS -> "Chunks asked for from other threads";
         };
     }
 
@@ -231,6 +276,18 @@ public final class Settings {
 
     public boolean asyncScheduling() {
         return asyncScheduling;
+    }
+
+    public long midTickChunkTasksInterval() {
+        return midTickChunkTasksInterval;
+    }
+
+    public AutoSaveMode autoSaveMode() {
+        return autoSaveMode;
+    }
+
+    public long autoSaveDelayMillis() {
+        return autoSaveDelayMillis;
     }
 
     public ThreadCount threads() {
