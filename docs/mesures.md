@@ -482,6 +482,56 @@ Lecture :
 depuis le 15/12 il en coûte environ 89 ms (38 à 44 chunks/s), avec ou sans le mod. Cause inconnue. Les comparaisons
 d'un même jour restent valables ; les débits absolus du mini PC ne disent rien de ce que la machine peut faire au mieux.
 
+## E7 : opts-scheduling et opts-chunk-access (23/12/2026)
+
+Mod d'E7 (`810b0ac`). Mini PC, Forge 47.4.23, Java 17.0.21, serveur dédié, `-Xmx8G`, 7 fils de travail.
+
+### Preuves que rien n'est cassé
+
+- **Monde** : `tools/check-world.ps1`, trois dimensions, avant les décorations et terminé, avec E7 actif par défaut :
+  conformes.
+- **Demandes de chunk depuis un autre fil** (mod témoin, jar final) : 16 demandes lointaines sur 16 servies, une
+  demande posée pendant l'arrêt du serveur servie aussi, `ChunkEvent.Load` 25 226 fois pour la capability attachée,
+  chargements et déchargements en même nombre (25 218), aucune donnée manquante, plus long intervalle entre deux ticks
+  662 ms.
+- **Serveur de production** (jar construit) : 256 porte-armures, arrêt puis `save-all flush` pendant un chargement,
+  les 256 sont là après redémarrage ; un bloc posé survit à un arrêt brutal 45 s plus tard.
+
+### Ticks et rechargement : sans E7, avec E7
+
+Trois manches, ordre tourné, essais seuls sur la machine (verrou sensible). « Sans E7 » : le mod avec
+`optsscheduling.enabled=false` et `optschunkaccess.enabled=false`. Par lancement, 22 368 chunks générés et 44 736 relus.
+
+| Génération | Sans E7 | Avec E7 |
+|---|---|---|
+| Chunks/s, un nombre par lancement | 72,1 · 72,8 · 72,4 | 73,9 · 72,5 · 73,1 |
+| **Chunks/s, total** | **72,5** | **73,2** |
+| Tick moyen (ms) | 9,3 | **5,8** |
+| Tick p95 médian (ms) | 21,1 | **3,4** |
+
+| Rechargement | Sans E7 | Avec E7 |
+|---|---|---|
+| Chunks/s, un nombre par lancement | 1 714 · 1 839 · 1 726 | 1 702 · 1 781 · 1 781 |
+| **Chunks/s, total** | **1 758** | **1 754** |
+| Tick moyen (ms) | 21,8 | **13,4** |
+| Tick médian, par manche (ms) | 18,3 · 17,0 · 18,5 | **2,9 · 2,4 · 2,3** |
+| Tick p95 médian (ms) | **53** | 91 (par manche : 95 · 106 · 69) |
+
+Lecture :
+
+- **Génération : débit inchangé, ticks nettement plus courts** (p95 de 21 à 3,4 ms).
+- **Rechargement : débit inchangé, mais le p95 se dégrade** (53 à 91 ms) alors que le tick moyen et le tick médian
+  s'améliorent. Les ticks sont devenus très courts pour la plupart et plus longs pour les plus lents.
+- **Cause principale : le déchargement non étalé**, porté de C2ME. Un essai de rechargement avec E7 complet moins le
+  seul mixin `optsscheduling.unload` donne p95 médian 58 ms, tick moyen 14,6 ms, médian 3,7 ms, 1 741 chunks/s. Un seul
+  lancement : la part exacte n'est pas établie. Le jeu étale les déchargements tant que le tick a du temps (et force
+  au-delà de 2 000 en attente) ; C2ME les fait tous dans le tick. Le portage reste fidèle ; revenir à l'étalement est
+  à décider (Bilan).
+- L'objectif « 95 % des ticks sous 50 ms au rechargement » n'est pas atteint.
+- Passes rejetées pour charge extérieure, comptées dans les totaux : 3 sur 24 en génération (toutes sans E7, première
+  manche), 5 sur 24 au rechargement dans chaque cas.
+- Les lignes ERROR des journaux sont les « setBlock in a far chunk » du jeu (`large_dripstone`), déjà vues en E6.
+
 ## Pas encore mesuré
 
 Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures ; `threads.count` au-delà de la

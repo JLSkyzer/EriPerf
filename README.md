@@ -17,9 +17,12 @@ du disque (`rewrites-chunkio` : un fil de stockage qui remplace l'écrivain du j
 parallèle, `threading-chunkio` : la lecture et l'écriture des données d'un chunk se font sur les fils du mod, tout ce qui
 appelle du code de mods restant sur le fil du serveur. Puis la génération parallèle : `threading-worldgen` (plusieurs
 chunks générés à la fois) et `threading-lighting` (un fil de lumière par monde).
+Puis l'ordonnancement et l'accès aux chunks : `opts-scheduling` (tâches de chunk pendant les ticks, sauvegarde
+au fil de l'eau, déchargement) et `opts-chunk-access` (demandes de chunk depuis les autres fils sans bloquer).
 
 Mesuré sur un mini PC à 8 cœurs, serveur dédié, contre le jeu seul : génération 1,8 fois plus de chunks par seconde,
-rechargement d'un monde 4,5 fois plus. Détails et réserves : `docs/mesures.md`. Le monde généré est le même qu'avec le
+rechargement d'un monde 4,5 fois plus. `opts-scheduling` ne change pas ces débits : il raccourcit les ticks en
+génération, mais les ticks les plus lents du rechargement sont plus longs. Détails et réserves : `docs/mesures.md`. Le monde généré est le même qu'avec le
 jeu seul aux variations près que le jeu a déjà d'un lancement à l'autre (trois dimensions comparées), sauf avec
 `fixes-worldgen-vanilla-bugs`. Ce qui diffère de C2ME, et pourquoi : `docs/ecarts-c2me.md`. **La compatibilité avec
 d'autres mods n'est pas encore éprouvée** : la génération parallèle envoie les évènements de génération depuis
