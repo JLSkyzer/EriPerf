@@ -401,6 +401,30 @@ du portage. En contrepartie, moins de chunks attendent en mémoire d'être écri
 Ce banc relit une zone d'un trait puis s'arrête : le jeu y repousse ses écritures hors des passes. En exploration
 continue, sans temps mort, l'écart pourrait être plus petit ; ce n'est pas mesuré.
 
+## E5 : rechargement avec et sans `threading-chunkio` (23/12/2026)
+
+Mini PC, seul sur la machine (verrou sensible), Forge 47.4.23, Java 17.0.21, serveur dédié, `-Xmx8G`, 7 fils de travail.
+Chaque lancement relit, sans joueur, deux fois les quatre zones d'un même monde de départ recopié avant chaque fois
+(44 736 chunks lus, tous réécrits au passage). Six lancements alternés, avec et sans le module
+(`threadingchunkio.enabled=false`).
+
+| Lancement | chunks/s | CPU par chunk (ms) | Tick moyen (ms) | Tick p95 (ms) |
+|---|---|---|---|---|
+| Avec, 1 · 2 · 3 | 851 · 912 · 890 | 8,4 · 7,5 · 7,9 | 27 · 27 · 27 | 145 · 141 · 141 |
+| Sans, 1 · 2 · 3 | 340 · 343 · 348 | 9,4 · 9,5 · 9,6 | 23 · 23 · 22 | 99 · 88 · 79 |
+| **Avec, total** | **884** | **7,9** | **27** | **142** |
+| **Sans, total** | **344** | **9,5** | **23** | **88** |
+
+- **Rechargement environ 2,6 fois plus rapide**, avec environ 17 % de CPU en moins par chunk. Sans le module, le jeu
+  reconstruit chaque chunk relu sur le fil du serveur.
+- **Les ticks sont plus longs pendant le chargement** (moyenne 27 ms contre 23, p95 142 contre 88) : 2,6 fois plus de
+  chunks arrivent par seconde, et les étapes qui restent sur le fil du serveur (évènements, capabilities, passage en
+  FULL) se concentrent d'autant. Le banc demande les chunks aussi vite que possible ; au rythme d'un joueur, l'effet
+  sur les ticks n'est pas mesuré.
+- Trois passes sur 48 ont été rejetées pour charge extérieure (7 % de la machine) : elles sont comptées, et les trois
+  manches vont dans le même sens avec un écart bien plus grand que leur dispersion.
+- Lecture seule d'un monde déjà généré : ce n'est pas un gain de génération.
+
 ## Pas encore mesuré
 
 Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures.

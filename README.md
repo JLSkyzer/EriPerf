@@ -15,7 +15,8 @@ compteurs, commande `/eriperf`) et ses quatre modules d'optimisation sans parall
 `fixes-worldgen-vanilla-bugs`), qui protègent le code du jeu contre les accès depuis plusieurs fils, et les deux modules
 du disque (`rewrites-chunkio` : un fil de stockage qui remplace l'écrivain du jeu ; `opts-chunkio`), et le premier module
 parallèle, `threading-chunkio` : la lecture et l'écriture des données d'un chunk se font sur les fils du mod, tout ce qui
-appelle du code de mods restant sur le fil du serveur. Le monde généré
+appelle du code de mods restant sur le fil du serveur. Au rechargement d'un monde, mesuré sur un mini PC :
+environ 2,6 fois plus de chunks par seconde, avec des ticks plus longs pendant le chargement. Le monde généré
 est le même qu'avec le jeu seul (trois dimensions comparées), sauf avec `fixes-worldgen-vanilla-bugs` (voir
 `docs/mesures.md`). Gain mesuré, un mini PC, serveur dédié : génération environ +8 % de chunks par seconde, CPU
 par chunk -4 % ; il vient presque entièrement de `opts-allocs`. Détails et réserves : `docs/mesures.md`. Ce qui diffère
