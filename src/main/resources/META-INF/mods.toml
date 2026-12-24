@@ -12,6 +12,10 @@ description='''
 ${mod_description}
 '''
 
+# Read by Radium (Lithium's port): its player chunk tick does not get along with the mod, as C2ME says of Lithium's.
+[mods."lithium:options"]
+"mixin.world.player_chunk_tick"=false
+
 [[dependencies.${mod_id}]]
 modId="forge"
 mandatory=true

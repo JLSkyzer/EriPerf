@@ -622,8 +622,33 @@ dédié ne démarrait pas avec eux, avec ou sans EriPerf.
   donnent de 3 934 à 11 895. Rien ne distingue donc les mondes faits avec le mod.
 - Aucun mod du pack n'a fait échouer une étape de génération en parallèle : aucune n'est à remettre en file pour lui.
 
-Non essayé : le client avec le pack entier (seul Embeddium 0.3.31 l'a été, voir `ecarts-c2me.md`), une partie jouée, et
-`canary` / `radium`, absents du pack : leur détection n'est couverte que par les essais unitaires.
+Non essayé : le client avec le pack entier (seul Embeddium 0.3.31 l'a été, voir `ecarts-c2me.md`) et une partie jouée.
+
+### Canary et Radium (24/12/2026)
+
+Serveur de production, sans le pack, Canary 0.3.3 puis Radium 0.12.4.
+
+- **Premier essai : le serveur plantait au démarrage** avec l'un comme avec l'autre. Ces mods réécrivent `getChunk`, où
+  EriPerf injecte avec la même priorité. Corrigé (voir `ecarts-c2me.md`) : les deux démarrent sans erreur.
+- **Mondes** : même graine, mêmes six zones que ci-dessus, neuf mondes : trois références du jeu seul, Canary seul, Radium
+  seul, EriPerf avec Canary, EriPerf avec Radium, et deux fois EriPerf seul. Biomes, structures et recensement : égaux ou
+  dans la marge partout. Blocs au-delà du bruit des trois références :
+
+  | Monde | Dépassements (blocs différents / tolérés) |
+  |---|---|
+  | Canary seul | aucun |
+  | Radium seul | 10 351 / 10 150 |
+  | EriPerf + Canary | 11 253 / 10 700, 10 136 / 9 921, 86 962 / 81 378 (Nether) |
+  | EriPerf + Radium | 10 404 / 10 150, 12 554 / 10 700 |
+  | EriPerf seul (1) | 10 768 / 10 150 |
+  | EriPerf seul (2) | 12 860 / 10 150, 91 968 / 81 378 (Nether) |
+
+  Canary et Radium n'ajoutent donc pas d'écart : EriPerf seul dépasse autant ou plus. Des cartes de hauteur et des ticks
+  programmés d'une zone dépassent aussi, avec ou sans EriPerf.
+- **Écart systématique** : positions où les quatre mondes avec EriPerf ont un même bloc et les cinq sans un même autre :
+  1 710. C'est la 9e coupe sur les 126 façons de couper ces neuf mondes en quatre et cinq (médiane 528, maximum 4 261) :
+  un effet léger, surtout des poches de roche (diorite, andésite, granite) et du feuillage, donc l'ordre dans lequel les
+  chunks voisins sont décorés.
 
 ## Pas encore mesuré
 

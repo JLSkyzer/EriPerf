@@ -35,7 +35,8 @@ import java.util.concurrent.CompletableFuture;
  * A chunk asked from another thread. The game makes the server thread itself wait for it; here the server thread only
  * files the request and goes on, the asking thread waits, and a ticket keeps the chunk wanted until it is there.
  */
-@Mixin(ServerChunkCache.class)
+// Above the default priority: Canary and Radium rewrite getChunk, and nothing of the same priority may inject into it.
+@Mixin(value = ServerChunkCache.class, priority = 1100)
 public abstract class MixinServerChunkCache {
     @Unique
     private static final Logger eriperf$LOGGER = LoggerFactory.getLogger("EriPerf");

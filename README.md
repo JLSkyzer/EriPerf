@@ -28,11 +28,13 @@ monde avant de l'allumer. Aucun gain de débit n'en est mesuré.
 
 Mesuré sur un mini PC à 8 cœurs, serveur dédié, contre le jeu seul : génération 1,8 fois plus de chunks par seconde,
 rechargement d'un monde 4,5 fois plus. `opts-scheduling` ne change pas ces débits : il raccourcit les ticks en
-génération, mais les ticks les plus lents du rechargement sont plus longs. Détails et réserves : `docs/mesures.md`. Le monde généré est le même qu'avec le
-jeu seul aux variations près que le jeu a déjà d'un lancement à l'autre (trois dimensions comparées), sauf avec
-`fixes-worldgen-vanilla-bugs`. Ce qui diffère de C2ME, et pourquoi : `docs/ecarts-c2me.md`. **Compatibilité** : un
+génération, mais les ticks les plus lents du rechargement sont plus longs. Détails et réserves : `docs/mesures.md`. Biomes et
+structures sont ceux du jeu seul. Les blocs ne diffèrent guère plus que d'un lancement du jeu à l'autre (trois dimensions
+comparées), sauf avec `fixes-worldgen-vanilla-bugs` ; quand beaucoup de chunks se génèrent à la fois, l'ordre de
+décoration change et quelques zones dépassent un peu cet écart (roches, feuillage, champignons du Nether). Ce qui diffère de C2ME, et pourquoi : `docs/ecarts-c2me.md`. **Compatibilité** : un
 modpack de 82 mods côté serveur démarre et génère avec le mod sans erreur nouvelle ; le client avec un pack entier et une
-partie jouée ne sont pas essayés. La génération parallèle envoie les évènements de génération depuis plusieurs fils à la
+partie jouée ne sont pas essayés. `Canary` et `Radium` (portages de Lithium) démarrent et génèrent avec le mod, qui
+désactive le `player_chunk_tick` de Radium comme C2ME le fait pour Lithium. La génération parallèle envoie les évènements de génération depuis plusieurs fils à la
 fois : si un mod ne le supporte pas, `threadingworldgen.oneAtATime` remet la seule étape concernée en file.
 
 ## Construire

@@ -281,7 +281,10 @@ le module tel quel : ce qui exécute du code de mods reste sur le fil du serveur
 ### Pas porté
 
 - `ordering.player_move` : commenté dans C2ME, sa configuration ne charge rien.
-- La compatibilité avec `Canary` et `Radium` est à vérifier avec les mods du serveur.
+- `Canary` et `Radium` réécrivent `ServerChunkCache.getChunk` : les deux Mixin d'EriPerf sur cette méthode passent
+  devant (priorité 1100), faute de quoi le jeu ne démarre pas. La copie de la liste des distances à mettre à jour
+  enveloppe l'appel au lieu de le rediriger, Canary le redirigeant aussi.
+- Comme C2ME pour Lithium, `mods.toml` désactive `mixin.world.player_chunk_tick` de Radium (Canary n'a pas ce Mixin).
 
 ### Porté autrement
 

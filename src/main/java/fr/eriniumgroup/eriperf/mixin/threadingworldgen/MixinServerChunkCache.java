@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.util.thread.BlockableEventLoop;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkStatus;
+import org.spongepowered.asm.mixin.Dynamic;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -21,14 +22,19 @@ import org.spongepowered.asm.mixin.injection.Coerce;
 
 import java.util.function.BooleanSupplier;
 
-@Mixin(ServerChunkCache.class)
+// Above the default priority: Canary and Radium rewrite getChunk, and nothing of the same priority may inject into it.
+@Mixin(value = ServerChunkCache.class, priority = 1100)
 public abstract class MixinServerChunkCache {
     @Shadow
     @Final
     public ChunkMap chunkMap;
 
-    /** While the server thread waits for a chunk, that chunk and its neighbours go first. */
-    @WrapOperation(method = "getChunk", at = @At(value = "INVOKE",
+    /**
+     * While the server thread waits for a chunk, that chunk and its neighbours go first. Lithium's ports (Canary,
+     * Radium) rewrite getChunk and wait in a getChunkBlocking of their own.
+     */
+    @Dynamic("getChunkBlocking is added by Canary and Radium")
+    @WrapOperation(method = {"getChunk", "getChunkBlocking"}, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/level/ServerChunkCache$MainThreadExecutor;managedBlock(Ljava/util/function/BooleanSupplier;)V"))
     private void eriperf$firstWhatIsWaitedFor(@Coerce BlockableEventLoop<Runnable> executor, BooleanSupplier done,
                                               Operation<Void> original, int x, int z, ChunkStatus status, boolean load) {
