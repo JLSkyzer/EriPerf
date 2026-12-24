@@ -14,14 +14,15 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.Queue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
-/** Unloading is not spread over ticks: what nobody wants is let go of on the tick it is found. */
+/**
+ * Chunks are unloaded in the order they stopped being wanted, and points of interest are still saved a little when the
+ * server is late. Unloading everything at once is {@code unload.allatonce}, off by default.
+ */
 @Mixin(ChunkMap.class)
 public abstract class MixinChunkMap {
     @Shadow
@@ -29,19 +30,9 @@ public abstract class MixinChunkMap {
     @Mutable
     LongSet toDrop;
 
-    @Shadow
-    @Final
-    private Queue<Runnable> unloadQueue;
-
     @Inject(method = "<init>", at = @At("RETURN"))
     private void eriperf$keepTheOrderOfArrival(CallbackInfo ci) {
         this.toDrop = new LongLinkedOpenHashSet();
-    }
-
-    /** The game only forces the part of the queue beyond 2000: the whole of it is. */
-    @Redirect(method = "processUnloads", at = @At(value = "INVOKE", target = "Ljava/util/Queue;size()I"))
-    private int eriperf$runTheWholeQueue(Queue<?> queue) {
-        return queue == this.unloadQueue ? Integer.MAX_VALUE : queue.size();
     }
 
     @ModifyArg(method = "tick(Ljava/util/function/BooleanSupplier;)V", at = @At(value = "INVOKE",
@@ -49,11 +40,5 @@ public abstract class MixinChunkMap {
     private BooleanSupplier eriperf$saveSomePointsOfInterestEvenWhenLate(BooleanSupplier haveTime) {
         AtomicInteger asked = new AtomicInteger();
         return () -> asked.getAndIncrement() < 32 || haveTime.getAsBoolean();
-    }
-
-    @ModifyArg(method = "tick(Ljava/util/function/BooleanSupplier;)V", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/server/level/ChunkMap;processUnloads(Ljava/util/function/BooleanSupplier;)V"))
-    private BooleanSupplier eriperf$unloadAll(BooleanSupplier haveTime) {
-        return () -> true;
     }
 }

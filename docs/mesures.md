@@ -650,6 +650,52 @@ Serveur de production, sans le pack, Canary 0.3.3 puis Radium 0.12.4.
   un effet léger, surtout des poches de roche (diorite, andésite, granite) et du feuillage, donc l'ordre dans lequel les
   chunks voisins sont décorés.
 
+## Bilan : sans le mod, avec le mod (24/12/2026)
+
+Mini PC, `-Xmx8G`, mod complet aux réglages par défaut contre le jeu seul, trois manches, ordre tourné, essais seuls sur
+la machine. Serveur : 22 368 chunks générés et 44 736 relus par lancement ; solo : les mêmes, avec un client. Moyenne des
+manches, passes écartées pour charge extérieure non comptées.
+
+| Débit (chunks/s) | Sans le mod | Avec le mod | Rapport |
+|---|---|---|---|
+| Serveur, génération | 40,0 | 73,0 | × 1,8 |
+| Serveur, rechargement | 374 | 1 723 | × 4,6 |
+| Solo, génération (deux manches avec le mod) | 56,3 | 82,2 | × 1,5 |
+| Solo, rechargement | 257 | 1 145 | × 4,5 |
+
+| Ticks les plus lents (p95, ms) | Sans le mod | Avec le mod | Avec le mod, déchargement étalé remis |
+|---|---|---|---|
+| Serveur, génération | 20 | 4,6 | non mesuré |
+| Serveur, rechargement | 93 | 78 (69 à 89) | 54 (51 à 59), 1 729 chunks/s |
+| Solo, génération | 33 | 23 | non mesuré |
+| Solo, rechargement | 58 | 69 | non mesuré |
+
+« Déchargement étalé remis » : le Mixin `optsscheduling.unload.MixinChunkMap` (qui supprime l'étalement) retiré d'une copie jetable.
+
+Depuis ce bilan, le déchargement étalé est le réglage par défaut (`optsscheduling.unloadAllAtOnce = false`) : les autres
+chiffres « avec le mod » ci-dessus ont été mesurés avec le déchargement de C2ME.
+
+| Solo, images par seconde : moyenne (1 % les plus lentes) | Sans le mod | Avec le mod |
+|---|---|---|
+| Pendant la génération | 209 (28) | 205 (41) |
+| Pendant le rechargement | 220 (48) | 159 (29) |
+
+Le rechargement avec le mod dure 4,5 fois moins longtemps : la baisse d'images y est plus forte, mais plus courte.
+
+Face aux objectifs du cahier des charges (fixés sur le Ryzen 7 5800X ; ici, seuls les rapports se comparent) :
+
+| Objectif | Résultat sur le mini PC |
+|---|---|
+| Même monde | CARVERS conforme (overworld) ; l'essai complet s'est arrêté sur un blocage au démarrage, corrigé depuis ; à refaire |
+| Génération × 2,5 | **non atteint** : × 1,8 (serveur), × 1,5 (solo). Le processeur est plein (7,6 cœurs sur 8 le 23/12) |
+| Rechargement × 1,4 | atteint : × 4,6 |
+| Rechargement : 95 % des ticks sous 50 ms | **non atteint** : p95 à 78 ms (54 avec le déchargement étalé remis) |
+| Aucune donnée perdue | essais d'aller-retour et d'arrêt brutal d'E4 et E9 |
+
+Réserves : en solo, 1 passe sur 8 à 1 sur 2 a été écartée selon le cas (charge extérieure de 9 à 15 % avec le mod, origine
+non identifiée) ; la troisième manche solo n'a aucune passe de génération retenue avec le mod (79,2 chunks/s avec elles).
+Aucune mesure sur le Ryzen 7 5800X.
+
 ## Pas encore mesuré
 
 Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures ; `threads.count` au-delà de la

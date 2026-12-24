@@ -169,6 +169,10 @@ Les fichiers de région gardent leur format : un monde écrit avec le mod se rel
   l'instance mise en cache : le jeu la modifie (`ChunkStorage.upgradeChunkTag`) pendant qu'un fil de calcul la sérialise, ce qui peut
   donner une `ConcurrentModificationException` et un chunk non écrit (trouvé à la relecture du code ; test
   `editingTheTagGivenByAReadChangesNeitherTheNextReadNorTheFile`).
+- **Réveil du fil de stockage** : C2ME ne le réveille que si la file était vide, et la regarde avant d'y ajouter. Le fil
+  peut répondre à la dernière demande et s'endormir entre les deux : plus personne ne le réveille, et toutes les lectures
+  restent sans réponse (serveur bloqué au démarrage, vu une fois sur plus de 350 ; reproduit à coup sûr par
+  `aReadQueuedAsTheThreadFallsAsleepIsStillAnswered`). Ici il est réveillé à chaque ajout.
 - **Fil de stockage mort** : une `Error` dans la boucle ferme le fil proprement (journal, fichiers fermés, `close()` rend la main) au lieu
   de bloquer l'arrêt du serveur pour toujours.
 - **Effacement en échec** : le chunk reste marqué effacé dans le cache (une lecture ne ressuscite pas l'ancien) ; pas de nouvel essai.
@@ -313,8 +317,11 @@ le module tel quel : ce qui exécute du code de mods reste sur le fil du serveur
 
 - Des tâches de chunk s'exécutent au milieu des ticks d'entités, de blocs et de chunks : les chunks arrivent plus tôt, et
   un tick peut durer plus longtemps pendant qu'ils arrivent. `optsscheduling.midTickChunkTasks=false` l'éteint.
-- Le déchargement et l'écriture des chunks abandonnés ne sont plus étalés sur plusieurs ticks. En mode `VANILLA`, la
-  sauvegarde du jeu (20 chunks par tick au plus) ne s'arrête donc plus quand le tick est en retard, comme avec C2ME.
+- **Déchargement : étalé comme dans le jeu**, à l'inverse de C2ME qui décharge tout dans le tick. Mesuré au rechargement
+  sur serveur dédié : les ticks les plus lents passaient de 54 à 78 ms avec le déchargement de C2ME, au même débit.
+  `optsscheduling.unloadAllAtOnce = true` le remet ; la sauvegarde du mode `VANILLA` (20 chunks par tick au plus) ne
+  s'arrête alors plus quand le tick est en retard. Coût si c'est faux : des chunks gardés un peu plus longtemps en
+  mémoire.
 - En mode `ENHANCED`, un chunk est écrit quand il n'a plus changé depuis 20 s et que le serveur a du temps libre. Un
   serveur qui n'en a jamais n'écrit qu'aux déchargements et aux sauvegardes complètes (tous les 6000 ticks, soit
   5 minutes à 20 ticks par seconde).

@@ -80,6 +80,7 @@ commentaire donne la valeur par défaut.
 | `threadingworldgen.asyncScheduling` | `true` | L'ordonnancement des étapes se fait sur les fils du mod plutôt que sur le fil du serveur |
 | `threadinglighting.enabled` | `true` | Un fil propre à chaque monde pour la lumière |
 | `optsscheduling.enabled` | `true` | Déchargement, sauvegarde et tâches de chunk mieux placés |
+| `optsscheduling.unloadAllAtOnce` | `false` | `true` décharge dans le même tick tout ce qui n'est plus voulu, comme C2ME : la mémoire est rendue plus tôt, les ticks les plus lents s'allongent |
 | `optsscheduling.autoSaveMode` | `ENHANCED` | Sauvegarde au fil de l'eau : `ENHANCED` seulement quand le serveur a du temps, `VANILLA` celle du jeu (qui ne s'arrête plus quand le tick est en retard), `PERIODIC` seulement la sauvegarde complète périodique |
 | `optsscheduling.autoSaveDelayMillis` | `20000` | En `ENHANCED`, durée sans changement avant d'écrire un chunk, 10000 au moins ; un chunk qui change sans cesse est écrit après trois fois cette durée |
 | `optsscheduling.midTickChunkTasks`, `optsscheduling.midTickChunkTasksInterval` | `true`, `100000` | Tâches de chunk pendant les ticks, et intervalle minimal en nanosecondes ; coupé tout seul avec `dimthread` |

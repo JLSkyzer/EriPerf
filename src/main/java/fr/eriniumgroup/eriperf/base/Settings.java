@@ -204,6 +204,12 @@ public final class Settings {
         boolean asyncScheduling = config.getBoolean("threadingworldgen.asyncScheduling", true,
                 "Prepare the steps off the server thread");
 
+        if (!config.getBoolean("optsscheduling.unloadAllAtOnce", false,
+                "Unload on the same tick everything no longer wanted, as C2ME does, instead of spreading it over the "
+                        + "ticks that have time: chunks leave memory sooner, the slowest ticks get longer")) {
+            offSwitches.add("optsscheduling.unload.allatonce.");
+        }
+
         if (!config.getBoolean("optsscheduling.midTickChunkTasks", true,
                 "Run a waiting chunk task now and then while the server ticks entities, blocks and chunks: chunks arrive "
                         + "sooner on a busy server, at the price of longer ticks while they do")) {

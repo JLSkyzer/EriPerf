@@ -207,6 +207,17 @@ class SettingsTest {
     }
 
     @Test
+    void unloadingIsSpreadOverTicksAsTheGameDoesUnlessAskedOtherwise() throws IOException {
+        Settings byDefault = read(null, Map.of());
+        Files.delete(dir.resolve("eriperf.toml"));
+        Settings asC2me = read("version = 1\n[optsscheduling]\nunloadAllAtOnce = true\n", Map.of());
+
+        assertFalse(byDefault.mixinEnabled(SCHEDULING + "unload.allatonce.MixinChunkMap"));
+        assertTrue(byDefault.mixinEnabled(SCHEDULING + "unload.MixinChunkMap"));
+        assertTrue(asC2me.mixinEnabled(SCHEDULING + "unload.allatonce.MixinChunkMap"));
+    }
+
+    @Test
     void chunksBeyondTheSimulationDistanceAreLoadedAFewAtATime() throws IOException {
         Settings settings = read(null, Map.of());
 
