@@ -18,17 +18,22 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -72,6 +77,64 @@ class StorageThreadTest {
         } finally {
             fresh.close();
         }
+    }
+
+    /**
+     * Makes the second addition to a queue of the storage thread arrive late: its caller has already looked at the
+     * queue, still holding the first element, and the thread has emptied it and gone to sleep before the addition.
+     */
+    private void addLateTo(String queueName) throws ReflectiveOperationException {
+        StorageThread thread = storage;
+        CountDownLatch secondArrives = new CountDownLatch(1);
+        AtomicInteger additions = new AtomicInteger();
+        ConcurrentLinkedQueue<Object> queue = new ConcurrentLinkedQueue<>() {
+            @Override
+            public Object poll() {
+                if (Thread.currentThread() == thread && additions.get() == 1) {
+                    try {
+                        secondArrives.await();
+                    } catch (InterruptedException e) {
+                        throw new AssertionError(e);
+                    }
+                }
+                return super.poll();
+            }
+
+            @Override
+            public boolean add(Object element) {
+                if (additions.incrementAndGet() == 2) {
+                    secondArrives.countDown();
+                    // unpark only cuts the spin's naps short: it does not wake Object.wait.
+                    while (!(super.isEmpty() && thread.getState() == Thread.State.WAITING)) {
+                        LockSupport.unpark(thread);
+                    }
+                }
+                return super.add(element);
+            }
+        };
+        Field field = StorageThread.class.getDeclaredField(queueName);
+        field.setAccessible(true);
+        field.set(thread, queue);
+    }
+
+    @Test
+    void aReadQueuedAsTheThreadFallsAsleepIsStillAnswered() throws Exception {
+        addLateTo("pendingReadRequests");
+        CompletableFuture<CompoundTag> first = storage.getChunkData(new ChunkPos(0, 0).toLong(), null);
+        CompletableFuture<CompoundTag> second = storage.getChunkData(new ChunkPos(1, 0).toLong(), null);
+
+        first.get(5, TimeUnit.SECONDS);
+        second.get(5, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void aFlushAskedAsTheThreadFallsAsleepStillEnds() throws Exception {
+        addLateTo("pendingTasks");
+        CompletableFuture<Void> first = storage.flush(false);
+        CompletableFuture<Void> second = storage.flush(false);
+
+        first.get(5, TimeUnit.SECONDS);
+        second.get(5, TimeUnit.SECONDS);
     }
 
     @Test

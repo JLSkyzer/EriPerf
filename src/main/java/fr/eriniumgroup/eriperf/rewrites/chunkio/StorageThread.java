@@ -63,9 +63,8 @@ final class StorageThread extends Thread {
         if (Thread.currentThread() == this) {
             command.run();
         } else {
-            final boolean empty = pendingTasks.isEmpty();
             pendingTasks.add(command);
-            if (empty) this.wakeUp();
+            this.wakeUp();
         }
     };
     private final ObjectArraySet<CompletableFuture<Void>> writeFutures = new ObjectArraySet<>();
@@ -155,6 +154,10 @@ final class StorageThread extends Thread {
         return !this.pendingTasks.isEmpty() || !this.pendingReadRequests.isEmpty() || !this.pendingWriteRequests.isEmpty() || !this.writeBacklog.isEmpty();
     }
 
+    /**
+     * Called after every addition. C2ME wakes the thread only when the queue was empty, and looks before it adds: the
+     * thread can answer the last request and fall asleep in between, and nothing wakes it any more.
+     */
     private void wakeUp() {
         synchronized (sync) {
             sync.notifyAll();
@@ -177,9 +180,8 @@ final class StorageThread extends Thread {
             future.completeExceptionally(new CancellationException());
             return future.thenApply(Function.identity());
         }
-        final boolean empty = this.pendingReadRequests.isEmpty();
         this.pendingReadRequests.add(new ReadRequest(pos, future, scanner));
-        if (empty) this.wakeUp();
+        this.wakeUp();
         future.thenApply(Function.identity()).orTimeout(60, TimeUnit.SECONDS).exceptionally(throwable -> {
             if (throwable instanceof TimeoutException) {
                 LOGGER.warn("Chunk read at pos {} took too long (> 1min)", new ChunkPos(pos));
@@ -191,15 +193,13 @@ final class StorageThread extends Thread {
     }
 
     void setChunkData(long pos, @Nullable CompoundTag nbt) {
-        final boolean empty = this.pendingWriteRequests.isEmpty();
         this.pendingWriteRequests.add(new WriteRequest(pos, nbt != null ? Either.left(nbt) : null));
-        if (empty) this.wakeUp();
+        this.wakeUp();
     }
 
     void setChunkData(long pos, @Nullable byte[] data) {
-        final boolean empty = this.pendingWriteRequests.isEmpty();
         this.pendingWriteRequests.add(new WriteRequest(pos, data != null ? Either.right(data) : null));
-        if (empty) this.wakeUp();
+        this.wakeUp();
     }
 
     CompletableFuture<Void> flush(boolean sync) {
