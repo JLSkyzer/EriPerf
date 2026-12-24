@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Locale;
@@ -128,6 +129,24 @@ public final class ConfigFile {
         });
     }
 
+    /** Names separated by commas, none by default; one unknown name and the whole value is refused. */
+    public <E extends Enum<E>> Set<E> getEnumSet(String key, Class<E> type, String comment) {
+        return value(key, EnumSet.noneOf(type), comment, text -> {
+            EnumSet<E> named = EnumSet.noneOf(type);
+            for (String name : text.split(",")) {
+                if (name.isBlank()) {
+                    continue;
+                }
+                try {
+                    named.add(Enum.valueOf(type, name.trim().toUpperCase(Locale.ROOT)));
+                } catch (IllegalArgumentException e) {
+                    return null;
+                }
+            }
+            return named;
+        });
+    }
+
     /** The mod that turned this key off, or {@code null}. */
     public String disabledBy(String key) {
         return turnedOffBy.get(key);
@@ -170,7 +189,8 @@ public final class ConfigFile {
     }
 
     private static String comment(Object def, String comment) {
-        String shown = def instanceof Enum<?> constant ? constant.name().toLowerCase(Locale.ROOT) : String.valueOf(def);
+        String shown = def instanceof Enum<?> constant ? constant.name().toLowerCase(Locale.ROOT)
+                : def instanceof Set<?> set && set.isEmpty() ? "none" : String.valueOf(def);
         return " (Default: " + shown + ") " + comment;
     }
 

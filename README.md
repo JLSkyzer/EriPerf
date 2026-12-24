@@ -30,9 +30,10 @@ Mesuré sur un mini PC à 8 cœurs, serveur dédié, contre le jeu seul : géné
 rechargement d'un monde 4,5 fois plus. `opts-scheduling` ne change pas ces débits : il raccourcit les ticks en
 génération, mais les ticks les plus lents du rechargement sont plus longs. Détails et réserves : `docs/mesures.md`. Le monde généré est le même qu'avec le
 jeu seul aux variations près que le jeu a déjà d'un lancement à l'autre (trois dimensions comparées), sauf avec
-`fixes-worldgen-vanilla-bugs`. Ce qui diffère de C2ME, et pourquoi : `docs/ecarts-c2me.md`. **La compatibilité avec
-d'autres mods n'est pas encore éprouvée** : la génération parallèle envoie les évènements de génération depuis
-plusieurs fils à la fois.
+`fixes-worldgen-vanilla-bugs`. Ce qui diffère de C2ME, et pourquoi : `docs/ecarts-c2me.md`. **Compatibilité** : un
+modpack de 82 mods côté serveur démarre et génère avec le mod sans erreur nouvelle ; le client avec un pack entier et une
+partie jouée ne sont pas essayés. La génération parallèle envoie les évènements de génération depuis plusieurs fils à la
+fois : si un mod ne le supporte pas, `threadingworldgen.oneAtATime` remet la seule étape concernée en file.
 
 ## Construire
 
@@ -72,6 +73,7 @@ commentaire donne la valeur par défaut.
 | `threadingchunkio.enabled` | `true` | Lecture et écriture des données de chunk hors du fil du serveur. Un chunk illisible est régénéré comme avec le jeu seul, et ses données sont copiées dans `<monde>/eriperf-unreadable-chunks/` |
 | `threadingworldgen.enabled` | `true` avec au moins 3 fils de calcul, sinon `false` | Génère plusieurs chunks à la fois sur les fils du mod. Les évènements Forge de génération arrivent alors depuis plusieurs fils en même temps |
 | `threadingworldgen.allowThreadedFeatures` | `true` | Décorations (arbres, minerais, structures placées) en parallèle ; `false` les remet une par une, si un autre mod ne le supporte pas |
+| `threadingworldgen.oneAtATime` | vide | Étapes à générer une par une, les autres restant en parallèle, pour un mod qui ne supporte pas l'une d'elles : `structure_starts`, `structure_references`, `biomes`, `noise`, `surface`, `carvers`, `features`, séparées par des virgules |
 | `threadingworldgen.reduceLockRadius` | `true` | Chaque étape réserve moins de chunks voisins ; plus de chunks avancent ensemble |
 | `threadingworldgen.asyncScheduling` | `true` | L'ordonnancement des étapes se fait sur les fils du mod plutôt que sur le fil du serveur |
 | `threadinglighting.enabled` | `true` | Un fil propre à chaque monde pour la lumière |

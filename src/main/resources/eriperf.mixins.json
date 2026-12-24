@@ -113,7 +113,8 @@
     "notickvd.MixinLevelChunk"
   ],
   "client": [
-    "clientuncapvd.MixinOptions"
+    "clientuncapvd.MixinOptions",
+    "clientuncapvd.MixinSodiumGameOptionPages"
   ],
   "injectors": {"defaultRequire": 1}
 }

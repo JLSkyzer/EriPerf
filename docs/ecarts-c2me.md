@@ -322,7 +322,7 @@ le module tel quel : ce qui exécute du code de mods reste sur le fil du serveur
 
 - `NoTickChunkSendingInterceptor` (un point d'accroche qui répond toujours « oui »), `MixinPlayerManager` (vide), le
   filtre de sauvegarde (désactivé dans C2ME) et l'ordonnanceur `noThreadScheduler`, jamais alimenté.
-- Le curseur de Sodium : son équivalent Forge, Embeddium, sera traité à E10 avec son jar.
+- Le curseur de Sodium : porté à E10 pour son équivalent Forge, Embeddium (voir plus bas).
 
 ### Lumière des chunks lointains
 
@@ -387,3 +387,12 @@ chunk, y compris celles faites sur les fils du mod au déchargement (`threading-
 Ne sont pas vus : un mod qui modifie le bytecode sans Mixin, un Mixin qui n'ajoute rien qu'à l'initialisation d'une
 classe, et un changement des codecs par lesquels le jeu écrit les états de bloc ou les biomes.
 
+## E10 : compatibilité
+
+- **Une étape une par une, au choix** (`threadingworldgen.oneAtATime`, propre à EriPerf) : C2ME ne sait remettre en file
+  que les décorations (`allowThreadedFeatures`). Un mod qui ne supporte pas le parallélisme à une autre étape
+  obligeait à couper toute la génération parallèle. Coût si c'est faux : un réglage inutile.
+- **Curseur d'Embeddium** : le plafond de 32 chunks de sa page de réglages est remplacé par celui du mod, comme C2ME
+  le fait pour Sodium. L'accroche n'est pas obligatoire (`require = 0`) : une version d'Embeddium qui nommerait sa
+  méthode autrement garde sa limite, sans erreur. Essayé avec Embeddium 0.3.31 : le curseur montait à 45 sur la
+  machine d'essai, la distance de simulation restant à 32.

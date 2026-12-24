@@ -55,13 +55,9 @@ public final class ParallelGeneration {
     }
 
     private static Kind kind(ChunkStatus status) {
-        if (status == ChunkStatus.STRUCTURE_STARTS || status == ChunkStatus.STRUCTURE_REFERENCES
-                || status == ChunkStatus.BIOMES || status == ChunkStatus.NOISE || status == ChunkStatus.SURFACE
-                || status == ChunkStatus.CARVERS) {
-            return Kind.PARALLEL;
-        }
-        if (status == ChunkStatus.FEATURES) {
-            return Settings.get().allowThreadedFeatures() ? Kind.PARALLEL : Kind.ONE_AT_A_TIME;
+        Settings.WorldgenStep step = step(status);
+        if (step != null) {
+            return Settings.get().oneAtATime().contains(step) ? Kind.ONE_AT_A_TIME : Kind.PARALLEL;
         }
         // These only hand over to the light thread.
         if (status == ChunkStatus.INITIALIZE_LIGHT || status == ChunkStatus.LIGHT) {
@@ -70,6 +66,30 @@ public final class ParallelGeneration {
         // SPAWN fires Forge's spawn events, which mods receive one at a time today (C2ME runs it in parallel); a step
         // added by another mod is not known to be safe either.
         return Kind.ONE_AT_A_TIME;
+    }
+
+    /** Null for a step that is never run side by side, or that only hands over. */
+    @Nullable
+    private static Settings.WorldgenStep step(ChunkStatus status) {
+        if (status == ChunkStatus.STRUCTURE_STARTS) {
+            return Settings.WorldgenStep.STRUCTURE_STARTS;
+        }
+        if (status == ChunkStatus.STRUCTURE_REFERENCES) {
+            return Settings.WorldgenStep.STRUCTURE_REFERENCES;
+        }
+        if (status == ChunkStatus.BIOMES) {
+            return Settings.WorldgenStep.BIOMES;
+        }
+        if (status == ChunkStatus.NOISE) {
+            return Settings.WorldgenStep.NOISE;
+        }
+        if (status == ChunkStatus.SURFACE) {
+            return Settings.WorldgenStep.SURFACE;
+        }
+        if (status == ChunkStatus.CARVERS) {
+            return Settings.WorldgenStep.CARVERS;
+        }
+        return status == ChunkStatus.FEATURES ? Settings.WorldgenStep.FEATURES : null;
     }
 
     private static int lockRadius(ChunkStatus status) {

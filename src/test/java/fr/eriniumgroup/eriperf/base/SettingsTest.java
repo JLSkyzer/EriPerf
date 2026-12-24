@@ -10,6 +10,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.EnumSet;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -268,5 +269,18 @@ class SettingsTest {
         }
         assertThrows(IllegalStateException.class,
                 () -> ModModule.ofMixin("fr.eriniumgroup.eriperf.mixin.nowhere.Mixin"));
+    }
+
+    @Test
+    void namedStepsAreGeneratedOneAtATimeAndTheRestInParallel() throws IOException {
+        Settings defaults = read("version = 1\n", Map.of());
+        Settings named = read("version = 1\n[threadingworldgen]\noneAtATime = \"Surface, noise\"\n", Map.of());
+        Settings features = read("version = 1\n[threadingworldgen]\nallowThreadedFeatures = false\n", Map.of());
+        Settings unknown = read("version = 1\n[threadingworldgen]\noneAtATime = \"surface, light\"\n", Map.of());
+
+        assertEquals(EnumSet.noneOf(Settings.WorldgenStep.class), defaults.oneAtATime());
+        assertEquals(EnumSet.of(Settings.WorldgenStep.SURFACE, Settings.WorldgenStep.NOISE), named.oneAtATime());
+        assertEquals(EnumSet.of(Settings.WorldgenStep.FEATURES), features.oneAtATime());
+        assertEquals(EnumSet.noneOf(Settings.WorldgenStep.class), unknown.oneAtATime(), "an unknown name: the default");
     }
 }

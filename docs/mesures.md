@@ -598,6 +598,33 @@ en octets. Il attache une capability à chaque chunk, comparée avec le reste (`
   premier. La balise du jeu doit encore être mise en octets par le fil de stockage, ce qui n'est pas compté. **Aucun
   gain de débit n'est mesuré.**
 
+## E10 : avec un modpack (24/12/2026)
+
+Mini PC, serveur dédié Forge 47.4.23, `-Xmx6G`, un modpack réel de 82 mods côté serveur (dont Create, Alex's Mobs,
+ModernFix, FerriteCore, Saturn, Architectury). Quatre autres mods du pack, propres au client, ont été retirés : le serveur
+dédié ne démarrait pas avec eux, avec ou sans EriPerf.
+
+- **Démarrage** : le serveur démarre avec et sans le mod, avec les mêmes quatre erreurs venant de mods du pack, et
+  aucune de plus. Tous les modules sont actifs, sauf `rewrites-chunk-serializer`, coupé par `architectury`.
+- **Mondes** : même graine, quatre zones de 16 × 16 chunks dans l'Overworld, une dans le Nether, une dans l'End. Trois
+  références sans le mod, trois mondes avec : réglages par défaut, `threadingworldgen.enabled=false` (témoin), et
+  `threadingworldgen.oneAtATime=features`.
+  - Biomes, débuts et références de structure, recensement des blocs : égaux ou dans la marge partout.
+  - Blocs : dans le bruit des références partout, sauf une zone du monde `features` (12 701 différents pour 12 030
+    tolérés). Une première série avait dépassé le bruit dans la même zone (10 454 pour 7 485) : le bruit entre
+    références change d'une série à l'autre.
+  - Ticks programmés (Nether) et cartes de hauteur (une zone) : quelques dépassements de 1 à 83 au-delà de la tolérance,
+    dont un sur le témoin sans génération parallèle.
+  - Autres données : la liste de positions qu'un mod du pack attache à chaque chunk change d'ordre, et parfois de
+    contenu, d'une référence à l'autre.
+- **Contrôle d'un écart systématique** : positions où les trois références ont un même bloc et les trois mondes avec
+  EriPerf un même autre bloc : 4 598. Les neuf autres façons de couper ces six mondes en deux groupes de trois en
+  donnent de 3 934 à 11 895. Rien ne distingue donc les mondes faits avec le mod.
+- Aucun mod du pack n'a fait échouer une étape de génération en parallèle : aucune n'est à remettre en file pour lui.
+
+Non essayé : le client avec le pack entier (seul Embeddium 0.3.31 l'a été, voir `ecarts-c2me.md`), une partie jouée, et
+`canary` / `radium`, absents du pack : leur détection n'est couverte que par les essais unitaires.
+
 ## Pas encore mesuré
 
 Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures ; `threads.count` au-delà de la

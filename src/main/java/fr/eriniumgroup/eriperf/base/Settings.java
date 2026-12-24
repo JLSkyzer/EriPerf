@@ -33,6 +33,11 @@ public final class Settings {
             "radon", List.of("threadingchunkio.enabled"),
             "dimthread", List.of("optsscheduling.midTickChunkTasks"));
 
+    /** The generation steps that parallel generation runs side by side. */
+    public enum WorldgenStep {
+        STRUCTURE_STARTS, STRUCTURE_REFERENCES, BIOMES, NOISE, SURFACE, CARVERS, FEATURES
+    }
+
     /** How changed chunks are saved between two full saves. */
     public enum AutoSaveMode {
         /** The game's: a few chunks on every tick. */
@@ -55,7 +60,7 @@ public final class Settings {
     private final long chunkDataCacheLimit;
     private final int chunkStreamVersion;
     private final boolean hideSyncDiskWrites;
-    private final boolean allowThreadedFeatures;
+    private final Set<WorldgenStep> oneAtATime;
     private final boolean reduceLockRadius;
     private final boolean asyncScheduling;
     private final long midTickChunkTasksInterval;
@@ -70,7 +75,7 @@ public final class Settings {
     private Settings(ThreadCount threads, Set<String> offSwitches, Map<ModModule, String> disabled,
                      Set<ModModule> debug, boolean counters, int stallSeconds, int eventBuffer,
                      boolean enforceSafeWorldRandomAccess, long chunkDataCacheSoftLimit, long chunkDataCacheLimit,
-                     int chunkStreamVersion, boolean hideSyncDiskWrites, boolean allowThreadedFeatures, boolean reduceLockRadius,
+                     int chunkStreamVersion, boolean hideSyncDiskWrites, Set<WorldgenStep> oneAtATime, boolean reduceLockRadius,
                      boolean asyncScheduling, long midTickChunkTasksInterval, AutoSaveMode autoSaveMode,
                      long autoSaveDelayMillis, int noTickMaxConcurrentChunkLoads, boolean noTickCompatibilityMode,
                      boolean noTickEnsureChunkCorrectness, int maxViewDistance,
@@ -87,7 +92,7 @@ public final class Settings {
         this.chunkDataCacheLimit = chunkDataCacheLimit;
         this.chunkStreamVersion = chunkStreamVersion;
         this.hideSyncDiskWrites = hideSyncDiskWrites;
-        this.allowThreadedFeatures = allowThreadedFeatures;
+        this.oneAtATime = oneAtATime;
         this.reduceLockRadius = reduceLockRadius;
         this.asyncScheduling = asyncScheduling;
         this.midTickChunkTasksInterval = midTickChunkTasksInterval;
@@ -187,6 +192,13 @@ public final class Settings {
 
         boolean threadedFeatures = config.getBoolean("threadingworldgen.allowThreadedFeatures", true,
                 "Generate decorations (trees, ores...) in parallel; turn off if a mod's decorations misbehave");
+        Set<WorldgenStep> oneAtATime = config.getEnumSet("threadingworldgen.oneAtATime", WorldgenStep.class,
+                "Steps run one chunk at a time, the others staying parallel, for a mod that is not safe in one of them: "
+                        + "structure_starts, structure_references, biomes, noise, surface, carvers, features "
+                        + "(comma separated)");
+        if (!threadedFeatures) {
+            oneAtATime.add(WorldgenStep.FEATURES);
+        }
         boolean reduceLocks = config.getBoolean("threadingworldgen.reduceLockRadius", true,
                 "Let steps run closer to each other; turn off if a mod writes far from the chunk it generates");
         boolean asyncScheduling = config.getBoolean("threadingworldgen.asyncScheduling", true,
@@ -231,7 +243,7 @@ public final class Settings {
 
         return new Settings(threads, offSwitches, disabled, debug,
                 counters && !disabled.containsKey(ModModule.BASE), stall, buffer, enforceRandom, softLimit, hardLimit,
-                streamVersion, hideSync, threadedFeatures, reduceLocks, asyncScheduling, midTickInterval, autoSave,
+                streamVersion, hideSync, oneAtATime, reduceLocks, asyncScheduling, midTickInterval, autoSave,
                 autoSaveDelay, noTickLoads, noTickCompatibility, noTickCorrectness, maxViewDistance, verifySerializer);
     }
 
@@ -319,8 +331,9 @@ public final class Settings {
         return hideSyncDiskWrites;
     }
 
-    public boolean allowThreadedFeatures() {
-        return allowThreadedFeatures;
+    /** The steps parallel generation still runs one chunk at a time. */
+    public Set<WorldgenStep> oneAtATime() {
+        return oneAtATime;
     }
 
     public boolean reduceLockRadius() {
