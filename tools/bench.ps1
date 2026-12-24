@@ -227,6 +227,10 @@ $eula = Join-Path $Dir 'eula.txt'
 if (-not $solo -and -not ((Test-Path -LiteralPath $eula) -and (Test-EulaText ([IO.File]::ReadAllText($eula))))) {
     $missing += "EULA non acceptée : $eula ne contient pas eula=true. Lire https://aka.ms/MinecraftEULA puis écrire ce fichier soi-même ; ce script ne l'écrit jamais."
 }
+if ($solo -and [Diagnostics.Process]::GetCurrentProcess().SessionId -eq 0) {
+    # Sans bureau (service, SSH), le client ouvre une boîte d'erreur que personne ne peut fermer et reste là.
+    $missing += "Le client a besoin d'un écran : ce script tourne sans bureau (session 0). Le lancer dans la session ouverte de la machine."
+}
 $worldPath = Join-Path $Dir $(if ($solo) { "saves/$World" } else { $World })
 if ($Mode -eq 'reload') {
     if (-not (Test-Path -LiteralPath (Join-Path $worldPath 'level.dat'))) {
