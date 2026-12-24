@@ -12,7 +12,7 @@ import com.google.gson.JsonObject;
 public final class Frames {
     /** Images par seconde : en moyenne, et sur les 1 % d'images les plus lentes (au moins une). */
     public record Fps(int images, double mean, double low1) {
-        JsonObject toJson() {
+        public JsonObject toJson() {
             JsonObject json = new JsonObject();
             json.addProperty("images", images);
             addRate(json, "moyenne", mean);

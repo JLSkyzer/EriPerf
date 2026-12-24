@@ -29,6 +29,7 @@ import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import fr.eriniumgroup.eriperf.bench.client.SoloDriver;
 import fr.eriniumgroup.eriperf.bench.client.ViewWitness;
+import fr.eriniumgroup.eriperf.bench.client.WalkWitness;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -149,6 +150,13 @@ public final class BenchMod {
             }
             return;
         }
+        if (mode.equals("walk")) {
+            // Un joueur qui se déplace, mesuré côté client : pas de rectangles ni de tickets.
+            if (FMLEnvironment.dist == Dist.CLIENT) {
+                SoloDriver.start(frames, WalkWitness.start(frames));
+            }
+            return;
+        }
         sampler.start();
         MinecraftForge.EVENT_BUS.register(this);
         if (Boolean.getBoolean("bench.witness")) {
@@ -183,7 +191,7 @@ public final class BenchMod {
                 }
                 yield reload;
             }
-            case "view" -> List.of();
+            case "view", "walk" -> List.of();
             default -> throw new IllegalStateException("bench.mode inconnu : " + mode);
         };
     }

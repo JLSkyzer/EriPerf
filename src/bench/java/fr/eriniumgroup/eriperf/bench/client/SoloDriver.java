@@ -26,7 +26,7 @@ import org.slf4j.Logger;
 
 /**
  * Mène seul le client de mesure, image par image : du menu titre, il crée le monde à graine fixe (ou rouvre
- * celui d'un passage précédent en mode {@code reload}), laisse la mesure se faire sur le serveur intégré en
+ * celui d'un passage précédent en mode {@code reload} ; le mode {@code walk} prend l'un ou l'autre), laisse la mesure se faire sur le serveur intégré en
  * comptant les images, puis ferme le monde et quitte le jeu. La souris n'est jamais capturée.
  */
 public final class SoloDriver {
@@ -141,7 +141,9 @@ public final class SoloDriver {
             throw new IllegalStateException("bench.world est vide");
         }
         boolean exists = mc.getLevelSource().levelExists(world);
-        boolean reload = System.getProperty("bench.mode", "gen").equals("reload");
+        String mode = System.getProperty("bench.mode", "gen");
+        System.setProperty("bench.world.existed", Boolean.toString(exists));
+        boolean reload = mode.equals("walk") ? exists : mode.equals("reload");
         if (exists != reload) {
             throw new IllegalStateException(reload ? "aucun monde à relire : " + world
                     : "le monde " + world + " existe déjà : ses chunks ne seraient pas neufs");

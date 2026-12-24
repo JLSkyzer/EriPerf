@@ -17,6 +17,11 @@ et ne capture pas la souris ; ne pas la réduire. Son dossier de lancement est �
 saves/. Les images sont comptées pendant que le joueur reste au point d'apparition : les chunks mesurés sont
 loin de lui et ne lui sont pas envoyés.
 
+-Mode walk (solo seulement) mesure ce que voit un joueur qui se déplace : sur place, en vol à 32 puis
+100 blocs/s, puis après un saut de 4000 blocs. Une ligne par étape : images par seconde, ticks, part des
+colonnes absentes autour de lui, temps pour retrouver une vue complète. Un monde neuf mesure la génération,
+le même monde relancé la lecture.
+
 Il n'écrit jamais eula.txt : accepter l'EULA de Minecraft revient à l'utilisateur (serveur seulement).
 
 .EXAMPLE
@@ -25,13 +30,15 @@ tools/bench.ps1 -Mode reload -Tag reload1 -World gen1
 tools/bench.ps1 -Mode window -Tag carvers1 -Snapshot CARVERS -Order 1
 tools/bench.ps1 -Side solo -Mode gen -Tag solo1
 tools/bench.ps1 -Side solo -Mode reload -Tag solo-reload1 -World solo1
+tools/bench.ps1 -Side solo -Mode walk -Tag marche1
+tools/bench.ps1 -Side solo -Mode walk -Tag marche1-relu -World marche1
 
 Codes de sortie : 0 toutes les passes acceptées ; 1 échec ou passe rejetée ; 2 préalable manquant ;
 3 verrou indisponible.
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('gen', 'reload', 'square', 'window')][string]$Mode = 'gen',
+    [ValidateSet('gen', 'reload', 'square', 'window', 'walk')][string]$Mode = 'gen',
     # server : serveur dédié ; solo : serveur intégré d'un client.
     [ValidateSet('server', 'solo')][string]$Side = 'server',
     # Nom de la mesure ; par défaut le mode.
@@ -214,6 +221,7 @@ foreach ($name in @($Tag, $World)) {
 if ($Order -and $Order -notmatch '^-?\d+$') { Write-Host "-Order attend un nombre entier."; exit 2 }
 if ($SimulateFailure -and -not $DryRun) { Write-Host "-SimulateFailure ne sert qu'avec -DryRun."; exit 2 }
 $solo = $Side -eq 'solo'
+if ($Mode -eq 'walk' -and -not $solo) { Write-Host "-Mode walk demande -Side solo."; exit 2 }
 if (-not $Dir) { $Dir = if ($solo) { $env:BENCH_CLIENT_DIR } else { $env:BENCH_DIR } }
 if (-not $Dir) { $Dir = Join-Path $root $(if ($solo) { 'run/bench-client' } else { 'run/bench' }) }
 $Dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Dir)
@@ -236,7 +244,7 @@ if ($Mode -eq 'reload') {
     if (-not (Test-Path -LiteralPath (Join-Path $worldPath 'level.dat'))) {
         $missing += "Aucun monde à relire : $worldPath. Lancer d'abord -Side $Side -Mode gen -Tag $World."
     }
-} elseif (Test-Path -LiteralPath $worldPath) {
+} elseif ($Mode -ne 'walk' -and (Test-Path -LiteralPath $worldPath)) {
     $missing += "Le monde $worldPath existe déjà : ses chunks ne seraient pas neufs. Choisir un autre -Tag ou -World."
 }
 if ($missing.Count -gt 0) {
@@ -249,7 +257,7 @@ if ($missing.Count -gt 0) {
 
 if ($EstimatedMinutes -le 0) {
     # Estimations, non mesurées avec cet outil.
-    $EstimatedMinutes = @{ gen = 8; reload = 6; square = 8; window = 4 }[$Mode]
+    $EstimatedMinutes = @{ gen = 8; reload = 6; square = 8; window = 4; walk = 5 }[$Mode]
     # Le client met plus longtemps à démarrer qu'un serveur.
     if ($solo) { $EstimatedMinutes += 2 }
 }
@@ -324,8 +332,13 @@ try {
                 $results = @(Get-Content -LiteralPath $resultsPath -Encoding UTF8 |
                         Where-Object { $_.Contains($id) } | ForEach-Object { $_ | ConvertFrom-Json })
             }
-            $columns = @('passe', 'mesuree', 'chunks', 'chunksNeufs', 'secondes', 'chunksParSeconde', 'tickP95Ms',
-                'chunksReecrits', @{ n = 'tasMaxMo'; e = { $_.memoire.tasMaxMo } })
+            $columns = if ($Mode -eq 'walk') {
+                @('passe', 'monde', 'secondes', 'trousPct', 'trousMaxPct', 'tickP95Ms', 'vueComplete',
+                    @{ n = 'tasMaxMo'; e = { $_.memoire.tasMaxMo } })
+            } else {
+                @('passe', 'mesuree', 'chunks', 'chunksNeufs', 'secondes', 'chunksParSeconde', 'tickP95Ms',
+                    'chunksReecrits', @{ n = 'tasMaxMo'; e = { $_.memoire.tasMaxMo } })
+            }
             if ($solo) {
                 $columns += @{ n = 'fps'; e = { $_.fps.moyenne } }
                 $columns += @{ n = 'fps1pc'; e = { $_.fps.lentes1pc } }
