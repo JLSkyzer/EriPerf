@@ -62,6 +62,12 @@ minecraft {
                 if (System.getenv('BENCH_WITHOUT_MOD') == 'true') {
                     property 'eriperf.disabled', 'true'
                 }
+                // Capteurs, à côté des résultats : profil (JFR) et journal du ramasse-miettes.
+                if (System.getenv('BENCH_PROFILE') == 'true') {
+                    def tag = System.getenv('BENCH_TAG') ?: 'gen'
+                    jvmArgs "-XX:StartFlightRecording=settings=profile,dumponexit=true,filename=bench-${tag}.jfr",
+                            "-Xlog:gc*:file=bench-${tag}-gc.log:time,uptime,level,tags"
+                }
                 // Fils de fond de Minecraft, seulement si demandé.
                 if (System.getenv('BENCH_THREADS')) {
                     property 'max.bg.threads', System.getenv('BENCH_THREADS')
