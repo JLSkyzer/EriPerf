@@ -47,6 +47,11 @@ public final class StorageIOWorker extends IOWorker {
         return CompletableFuture.completedFuture(null);
     }
 
+    /** A chunk already serialized, as {@code NbtIo} writes it. */
+    public void storeRaw(ChunkPos pos, byte[] data) {
+        this.backend.setChunkData(pos.toLong(), data);
+    }
+
     @Override
     public CompletableFuture<Optional<CompoundTag>> loadAsync(ChunkPos pos) {
         return this.backend.getChunkData(pos.toLong(), null).thenApply(Optional::ofNullable);

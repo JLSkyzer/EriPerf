@@ -11,7 +11,8 @@ import java.util.function.Consumer;
 
 /**
  * A chunk being serialized off the server thread: what was copied of it, the data once it is there, what must happen
- * after it is written, and whoever waits for it. Server thread only, but for the future.
+ * after it is written, and whoever waits for it. Server thread only, but for the future and what the worker writes
+ * before the server thread is told it is done.
  */
 public final class SaveInFlight {
     public final CompletableFuture<Void> done = new CompletableFuture<>();
@@ -19,9 +20,12 @@ public final class SaveInFlight {
     public final ChunkAccess chunk;
     @Nullable
     public final SaveSnapshot snapshot;
-    /** Null until the worker is done, and if it failed. */
+    /** The game's tag, from the worker. Null until it is done, if it failed, and if it wrote bytes instead. */
     @Nullable
     public CompoundTag data;
+    /** The chunk already written as bytes by the worker (rewrites-chunk-serializer), or null. */
+    @Nullable
+    public byte[] bytes;
     private final List<Runnable> after = new ArrayList<>(1);
     private Consumer<Throwable> onFailure = error -> {
     };

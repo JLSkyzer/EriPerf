@@ -6,6 +6,8 @@
   "compatibilityLevel": "JAVA_16",
   "refmap": "eriperf.refmap.json",
   "mixins": [
+    "rewriteschunkserializer.ChunkStorageAccessor",
+    "rewriteschunkserializer.MixinChunkMap",
     "base.MixinChunkStatus",
     "base.MixinMinecraftServer",
     "optsmath.MixinImprovedNoise",

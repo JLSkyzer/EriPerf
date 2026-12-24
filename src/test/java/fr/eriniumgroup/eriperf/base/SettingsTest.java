@@ -41,7 +41,7 @@ class SettingsTest {
         Settings settings = read(null, Map.of());
 
         for (ModModule module : ModModule.values()) {
-            assertTrue(settings.enabled(module), module.id);
+            assertEquals(module != ModModule.REWRITES_CHUNK_SERIALIZER, settings.enabled(module), module.id);
             assertFalse(settings.debug(module), module.id);
         }
         assertTrue(settings.counters());
@@ -232,6 +232,17 @@ class SettingsTest {
     private int maxViewDistanceWith(double memGb) throws IOException {
         Files.deleteIfExists(dir.resolve("eriperf.toml"));
         return read(null, Map.of(), new ThreadCount.Machine(16, memGb, true, true)).maxViewDistance();
+    }
+
+    @Test
+    void theExperimentalChunkSerializerRunsOnlyWhenAskedForAndOnTheRewrittenStorage() throws IOException {
+        Settings asked = read("version = 1\n[rewriteschunkserializer]\nenabled = true\n", Map.of());
+        assertTrue(asked.enabled(ModModule.REWRITES_CHUNK_SERIALIZER));
+
+        Settings without = read("version = 1\n[rewriteschunkserializer]\nenabled = true\n"
+                + "[rewriteschunkio]\nenabled = false\n", Map.of());
+        assertFalse(without.enabled(ModModule.REWRITES_CHUNK_SERIALIZER));
+        assertTrue(without.disabledReason(ModModule.REWRITES_CHUNK_SERIALIZER).contains("rewrites-chunkio"));
     }
 
     @Test

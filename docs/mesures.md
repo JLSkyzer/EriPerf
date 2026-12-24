@@ -561,7 +561,47 @@ Client solo avec fenêtre sur le mini PC, `-Xmx8G`, distance de simulation 6, m�
   Mixins `notickvd` appliqués, aucune ligne d'erreur. Cela ne prouve que leur application.
 - Les ticks jusqu'au calme donnent un ordre de grandeur, pas une mesure de débit.
 
+## E9 : rewrites-chunk-serializer (24/12/2026)
+
+`rewriteschunkserializer.verify=true` : chaque chunk sauvegardé est sérialisé des deux façons et ce que le jeu relirait
+est comparé. Pour une sauvegarde au déchargement, les octets comparés sont ceux écrits sur les fils du mod.
+
+### Jar sur un serveur Forge de production
+
+Trois dimensions forcées en chargement puis relâchées, sans autre mod.
+
+| Passage | Comparés | Différents | Enregistrés en octets | dont hors du fil du serveur |
+|---|---|---|---|---|
+| Écriture avec le module | 7 084 | 0 | 7 084 | 5 478 |
+| Relecture avec le module | 825 | 0 | 825 | 152 |
+
+Entre les deux, le même monde relu **sans** le module : le coffre et son contenu, le générateur de monstres réglé et le
+panneau sont là. Aucune ligne d'erreur sur les trois passages.
+
+### Mondes des trois dimensions
+
+Le mod de mesure écoute la sauvegarde des chunks : le module se retire, et les chunks sont comparés sans être enregistrés
+en octets. Il attache une capability à chaque chunk, comparée avec le reste (`ForgeCaps`).
+
+| Monde | Comparés | Différents | Changés pendant la comparaison | Temps sur le fil du serveur : jeu / octets |
+|---|---|---|---|---|
+| Overworld `CARVERS` | 16 848 | 0 | 1 | 8 387 / 6 369 ms |
+| Overworld `FULL` | 17 125 | 0 | 2 | 10 250 / 8 224 ms |
+| Nether `CARVERS` | 15 926 | 0 | 0 | 4 749 / 4 235 ms |
+| Nether `FULL` | 17 132 | 0 | 0 | 6 069 / 5 371 ms |
+| End `CARVERS` | 15 947 | 0 | 0 | 4 158 / 3 560 ms |
+| End `FULL` | 17 161 | 0 | 0 | 4 155 / 3 459 ms |
+
+- « Changés pendant la comparaison » : la lumière d'un chunk a bougé entre les deux sérialisations ; au second essai,
+  elles concordent.
+- Les temps sont donnés à titre indicatif : les deux façons sont chronométrées sur le même chunk, à tour de rôle en
+  premier. La balise du jeu doit encore être mise en octets par le fil de stockage, ce qui n'est pas compté. **Aucun
+  gain de débit n'est mesuré.**
+
 ## Pas encore mesuré
 
 Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures ; `threads.count` au-delà de la
 formule ; génération parallèle sur le Ryzen 7 5800X.
+
+Le gain de `rewrites-chunk-serializer` sur les débits : le mod de mesure écoute la sauvegarde des chunks, le module se
+retire donc pendant les mesures.

@@ -36,7 +36,11 @@ public final class CounterEvents {
 
     @SubscribeEvent
     public static void onChunkSave(ChunkDataEvent.Save event) {
-        Monitor.COUNTERS.saved(FROM_DISK.contains(event.getChunk()));
+        countSave(event.getChunk());
+    }
+
+    public static void countSave(ChunkAccess chunk) {
+        Monitor.COUNTERS.saved(FROM_DISK.contains(chunk));
     }
 
     @SubscribeEvent

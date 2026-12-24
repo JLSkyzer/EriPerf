@@ -5,6 +5,7 @@ import fr.eriniumgroup.eriperf.base.CounterEvents;
 import fr.eriniumgroup.eriperf.base.ModModule;
 import fr.eriniumgroup.eriperf.base.Settings;
 import fr.eriniumgroup.eriperf.serverutils.EriPerfCommands;
+import fr.eriniumgroup.eriperf.rewrites.chunkserializer.SerializerGuard;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
@@ -25,7 +26,8 @@ public final class EriPerf {
         Settings settings = Settings.get();
         summary().forEach(line -> LOGGER.info("EriPerf: {}", line));
         if (settings.counters()) {
-            MinecraftForge.EVENT_BUS.register(CounterEvents.class);
+            // Our own save listener must not count as a mod's for rewrites-chunk-serializer.
+            SerializerGuard.ownListeners(() -> MinecraftForge.EVENT_BUS.register(CounterEvents.class));
         }
         if (settings.enabled(ModModule.SERVER_UTILS)) {
             MinecraftForge.EVENT_BUS.register(EriPerfCommands.class);

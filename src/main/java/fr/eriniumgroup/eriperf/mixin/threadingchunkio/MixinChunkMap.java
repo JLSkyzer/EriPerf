@@ -8,6 +8,9 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.datafixers.util.Either;
+import fr.eriniumgroup.eriperf.rewrites.chunkserializer.ByteSaves;
+import fr.eriniumgroup.eriperf.rewrites.chunkserializer.ChunkDataSerializer;
+import fr.eriniumgroup.eriperf.rewrites.chunkserializer.PreparedSaves;
 import fr.eriniumgroup.eriperf.base.WorkerPool;
 import fr.eriniumgroup.eriperf.threading.chunkio.BlendingAware;
 import fr.eriniumgroup.eriperf.threading.chunkio.BlendingInfo;
@@ -61,7 +64,7 @@ import java.util.function.Function;
  * the server thread, in their order: they are handed what was prepared for them.
  */
 @Mixin(ChunkMap.class)
-public abstract class MixinChunkMap {
+public abstract class MixinChunkMap implements PreparedSaves {
     @Unique
     private static final Logger eriperf$LOGGER = LoggerFactory.getLogger("EriPerf chunk io");
 
@@ -175,6 +178,12 @@ public abstract class MixinChunkMap {
                         regions.stream().map(CompletableFuture::join).toList())));
     }
 
+    @Override
+    public SaveInFlight eriperf$prepared(ChunkAccess chunk) {
+        SaveInFlight save = this.eriperf$finishing;
+        return save != null && save.chunk == chunk ? save : null;
+    }
+
     // Saving a chunk that unloads
 
     @WrapOperation(method = {"lambda$scheduleUnload$14", "m_202998_"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ChunkMap;save(Lnet/minecraft/world/level/chunk/ChunkAccess;)Z"))
@@ -199,15 +208,18 @@ public abstract class MixinChunkMap {
         save.onFailure(t -> eriperf$LOGGER.error("Failed to unload chunk {}", chunk.getPos(), t));
         this.eriperf$saving.put(chunk, save);
         this.eriperf$pending.add(chunk.getPos().toLong(), save.done);
-        CompletableFuture.supplyAsync(() -> snapshot.apply(() -> ChunkSerializer.write(level, chunk)), WorkerPool.get())
-                .whenCompleteAsync((data, error) -> {
-                    if (error == null) {
-                        save.data = data;
-                    } else {
-                        eriperf$LOGGER.warn("Couldn't serialize chunk {} off the server thread, doing it now", chunk.getPos(), error);
-                    }
-                    eriperf$finishSave(map, save, original);
-                }, this.mainThreadExecutor);
+        // With rewrites-chunk-serializer, the worker writes the bytes itself from the same copy.
+        CompletableFuture<Void> serialized = ((Object) this) instanceof ByteSaves bytes && bytes.eriperf$savesAsBytes()
+                ? CompletableFuture.supplyAsync(() -> ChunkDataSerializer.write(level, chunk, snapshot), WorkerPool.get())
+                        .thenAccept(data -> save.bytes = data)
+                : CompletableFuture.supplyAsync(() -> snapshot.apply(() -> ChunkSerializer.write(level, chunk)), WorkerPool.get())
+                        .thenAccept(data -> save.data = data);
+        serialized.whenCompleteAsync((unused, error) -> {
+            if (error != null) {
+                eriperf$LOGGER.warn("Couldn't serialize chunk {} off the server thread, doing it now", chunk.getPos(), error);
+            }
+            eriperf$finishSave(map, save, original);
+        }, this.mainThreadExecutor);
         return true;
     }
 

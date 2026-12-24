@@ -24,6 +24,7 @@ public final class Settings {
 
     /** Installed mods that ask for one of our switches to be off, as C2ME does ({@code incompatibleMod}). */
     private static final Map<String, List<String>> KNOWN_INCOMPATIBLE = Map.of(
+            "architectury", List.of("rewriteschunkserializer.enabled"),
             "bobby", List.of("clientuncapvd.enabled"),
             "cavetweaks", List.of("optsworldgenvanilla.optimizeAquifer"),
             "lithium", List.of("optsallocs.fastNbtMaps"),
@@ -64,6 +65,7 @@ public final class Settings {
     private final boolean noTickCompatibilityMode;
     private final boolean noTickEnsureChunkCorrectness;
     private final int maxViewDistance;
+    private final boolean verifyChunkSerializer;
 
     private Settings(ThreadCount threads, Set<String> offSwitches, Map<ModModule, String> disabled,
                      Set<ModModule> debug, boolean counters, int stallSeconds, int eventBuffer,
@@ -71,7 +73,8 @@ public final class Settings {
                      int chunkStreamVersion, boolean hideSyncDiskWrites, boolean allowThreadedFeatures, boolean reduceLockRadius,
                      boolean asyncScheduling, long midTickChunkTasksInterval, AutoSaveMode autoSaveMode,
                      long autoSaveDelayMillis, int noTickMaxConcurrentChunkLoads, boolean noTickCompatibilityMode,
-                     boolean noTickEnsureChunkCorrectness, int maxViewDistance) {
+                     boolean noTickEnsureChunkCorrectness, int maxViewDistance,
+                     boolean verifyChunkSerializer) {
         this.threads = threads;
         this.offSwitches = offSwitches;
         this.disabled = disabled;
@@ -94,6 +97,7 @@ public final class Settings {
         this.noTickCompatibilityMode = noTickCompatibilityMode;
         this.noTickEnsureChunkCorrectness = noTickEnsureChunkCorrectness;
         this.maxViewDistance = maxViewDistance;
+        this.verifyChunkSerializer = verifyChunkSerializer;
     }
 
     public static Settings get() {
@@ -112,7 +116,9 @@ public final class Settings {
         for (ModModule module : ModModule.values()) {
             String key = module.key + ".enabled";
             boolean fewThreads = threads.threads() < minimumThreads(module);
-            if (!config.getBoolean(key, !fewThreads, comment(module))) {
+            // C2ME calls its serializer experimental and leaves it off.
+            boolean experimental = module == ModModule.REWRITES_CHUNK_SERIALIZER;
+            if (!config.getBoolean(key, !fewThreads && !experimental, comment(module))) {
                 String mod = config.disabledBy(key);
                 disabled.put(module, mod != null ? "turned off by " + mod
                         : fewThreads ? "fewer than " + minimumThreads(module) + " worker threads" : "config");
@@ -133,6 +139,9 @@ public final class Settings {
         requires(disabled, ModModule.THREADING_WORLDGEN,
                 ModModule.FIXES_GENERAL_THREADING_ISSUES, ModModule.FIXES_WORLDGEN_THREADING_ISSUES);
         requires(disabled, ModModule.THREADING_LIGHTING, ModModule.FIXES_GENERAL_THREADING_ISSUES);
+
+        // It hands bytes to the storage thread, which the game's own writer cannot take.
+        requires(disabled, ModModule.REWRITES_CHUNK_SERIALIZER, ModModule.REWRITES_CHUNKIO);
 
         Set<String> offSwitches = new HashSet<>();
         if (!config.getBoolean("optsworldgenvanilla.optimizeAquifer", true,
@@ -217,10 +226,13 @@ public final class Settings {
         int maxViewDistance = (int) config.getLong("clientuncapvd.maxViewDistance", defaultMaxViewDistance(machine.memGb()),
                 2, 248, "Highest render distance offered in the video settings; the default follows the memory");
 
+        boolean verifySerializer = config.getBoolean("rewriteschunkserializer.verify", false,
+                "Also serialize each saved chunk as the game does, compare and log the differences; slower");
+
         return new Settings(threads, offSwitches, disabled, debug,
                 counters && !disabled.containsKey(ModModule.BASE), stall, buffer, enforceRandom, softLimit, hardLimit,
                 streamVersion, hideSync, threadedFeatures, reduceLocks, asyncScheduling, midTickInterval, autoSave,
-                autoSaveDelay, noTickLoads, noTickCompatibility, noTickCorrectness, maxViewDistance);
+                autoSaveDelay, noTickLoads, noTickCompatibility, noTickCorrectness, maxViewDistance, verifySerializer);
     }
 
     /** C2ME's: the largest distance whose chunks, at 0.6 MiB each, still leave 1 GiB of the memory. */
@@ -281,6 +293,8 @@ public final class Settings {
             case NOTICKVD -> "Chunks between the simulation distance and the view distance are loaded without ticking; "
                     + "the view distance can go beyond 32";
             case CLIENT_UNCAPVD -> "Client: render distance beyond 32 in the video settings";
+            case REWRITES_CHUNK_SERIALIZER -> "EXPERIMENTAL, keep backups: saves chunks without building their tags; "
+                    + "stands aside when a mod listens to the chunk save event or changes the serializer";
         };
     }
 
@@ -347,6 +361,10 @@ public final class Settings {
 
     public int maxViewDistance() {
         return maxViewDistance;
+    }
+
+    public boolean verifyChunkSerializer() {
+        return verifyChunkSerializer;
     }
 
     /** False for a mixin whose own switch is off ({@code mixin.<module>.<group>.Name}). */

@@ -22,6 +22,10 @@ au fil de l'eau, déchargement) et `opts-chunk-access` (demandes de chunk depuis
 Enfin la distance de vue : `notickvd` (au-delà de 32 chunks, les chunks lointains étant envoyés sans ticker) et
 `clientuncapvd` (curseur de distance d'affichage du client débloqué).
 
+Est aussi porté, mais **éteint par défaut** parce qu'expérimental : `rewrites-chunk-serializer`, qui sauvegarde un chunk
+sans construire ses balises. Il ne fait rien dès qu'un autre mod écoute la sauvegarde des chunks ; garder des copies du
+monde avant de l'allumer. Aucun gain de débit n'en est mesuré.
+
 Mesuré sur un mini PC à 8 cœurs, serveur dédié, contre le jeu seul : génération 1,8 fois plus de chunks par seconde,
 rechargement d'un monde 4,5 fois plus. `opts-scheduling` ne change pas ces débits : il raccourcit les ticks en
 génération, mais les ticks les plus lents du rechargement sont plus longs. Détails et réserves : `docs/mesures.md`. Le monde généré est le même qu'avec le
@@ -83,6 +87,8 @@ commentaire donne la valeur par défaut.
 | `notickvd.ensureChunkCorrectness` | `false` | Renvoie un chunk quand il commence à ticker ; plus de réseau |
 | `clientuncapvd.enabled` | `true` | Client : distance de rendu au-delà de 32 dans les options |
 | `clientuncapvd.maxViewDistance` | selon la mémoire | Plus grande distance proposée (54 avec 8 Go, 248 au plus) |
+| `rewriteschunkserializer.enabled` | `false` | Expérimental : écrit les chunks sauvegardés sans construire leurs balises. Demande `rewriteschunkio` ; se retire, avec une ligne au journal, quand un autre mod écoute la sauvegarde des chunks ou change le code qui les écrit |
+| `rewriteschunkserializer.verify` | `false` | Sérialise aussi chaque chunk comme le jeu, compare et écrit les différences au journal ; plus lent |
 | `optschunkio.enabled` | `true` | Compression au choix, plafond du cache de l'écrivain du jeu |
 | `optschunkio.chunkStreamVersion` | `-1` | Compression des chunks écrits : `-1` celle du jeu, `1` gzip, `2` zlib, `3` aucune |
 | `optschunkio.hideSyncDiskWrites` | `false` | `true` ignore `sync-chunk-writes` comme C2ME ; plus rapide, mais une coupure de courant peut abîmer les fichiers |

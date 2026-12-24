@@ -361,3 +361,29 @@ jugée nécessaire. `notickvd.ensureChunkCorrectness=true` renvoie le chunk quan
 - Un chunk est envoyé dès qu'il est chargé. Une structure de mod dont un bloc-entité n'est créé qu'au premier tick ne
   le montre qu'au renvoi du chunk.
 
+## E9 : rewrites-chunk-serializer
+
+Éteint par défaut (`rewriteschunkserializer.enabled=true` l'allume) : C2ME le dit expérimental et le laisse éteint.
+Demande `rewrites-chunkio`. Incompatible avec `architectury`, comme chez C2ME. Il sert à toutes les sauvegardes de
+chunk, y compris celles faites sur les fils du mod au déchargement (`threading-chunkio`), comme chez C2ME.
+
+### Porté autrement
+
+- **Écrit directement** : l'en-tête, les sections (palettes, biomes, lumière), les blocs-entités, les entités et les
+  masques de creusement des proto-chunks, les post-traitements et les cartes de hauteur. Le reste (`blending_data`,
+  `below_zero_retrogen`, `UpgradeData`, ticks, structures, `ForgeCaps`) est construit par le jeu puis recopié : rare, ou
+  façonné par Forge et les mods.
+- C2ME écrit les données de mise à niveau sous le nom `upgrade_data`, que le jeu ne relit pas ; ici `UpgradeData`.
+- La clé `C2ME` que C2ME ajoute à chaque chunk n'est pas écrite.
+- **Données de mods** : ce chemin ne construit pas la balise qu'attend `ChunkDataEvent.Save` et n'envoie pas
+  l'évènement. Le module garde donc le sérialiseur du jeu, et le dit au journal avec la raison, quand :
+  - un autre mod écoute `ChunkDataEvent.Save` (vu dans le bus de Forge, à chaque sauvegarde) ;
+  - un autre mod a un Mixin dans `ChunkSerializer` ou `ChunkStorage`, ou sur la méthode `save` de `ChunkMap`.
+  Dans un modpack où un mod écoute cet évènement, le module ne fait donc rien.
+- Un fournisseur de capability qui lève une exception perd ses seules données, comme avec le jeu.
+
+### Limites
+
+Ne sont pas vus : un mod qui modifie le bytecode sans Mixin, un Mixin qui n'ajoute rien qu'à l'initialisation d'une
+classe, et un changement des codecs par lesquels le jeu écrit les états de bloc ou les biomes.
+

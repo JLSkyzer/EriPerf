@@ -15,7 +15,8 @@ public enum ModModule {
     THREADING_LIGHTING("threading-lighting", "threadinglighting"),
     OPTS_SCHEDULING("opts-scheduling", "optsscheduling"),
     OPTS_CHUNK_ACCESS("opts-chunk-access", "optschunkaccess"),
-    NOTICKVD("notickvd", "notickvd"), CLIENT_UNCAPVD("client-uncapvd", "clientuncapvd");
+    NOTICKVD("notickvd", "notickvd"), CLIENT_UNCAPVD("client-uncapvd", "clientuncapvd"),
+    REWRITES_CHUNK_SERIALIZER("rewrites-chunk-serializer", "rewriteschunkserializer");
 
     public final String id;
     /** Config section and mixin sub-package. */
