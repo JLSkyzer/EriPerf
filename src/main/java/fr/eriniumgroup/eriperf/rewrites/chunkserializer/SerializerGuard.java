@@ -57,6 +57,14 @@ public final class SerializerGuard {
         return reason;
     }
 
+    /**
+     * Whether another mod listens to the save or changes how chunks are saved, so that a chunk has to be written for it.
+     * As {@link #reason()} without its message, which is about the writer of bytes.
+     */
+    public static boolean othersWatchSaves() {
+        return !Mixins.OTHERS.isEmpty() || aModListens();
+    }
+
     /** Runs a registration of EriPerf's own, whose save listeners are then not counted as another mod's. */
     public static void ownListeners(Runnable registration) {
         SAVE_LISTENERS.own(registration);

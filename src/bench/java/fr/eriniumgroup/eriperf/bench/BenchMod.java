@@ -46,6 +46,7 @@ import net.minecraftforge.event.level.ChunkDataEvent;
 import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import org.slf4j.Logger;
@@ -158,7 +159,7 @@ public final class BenchMod {
             return;
         }
         sampler.start();
-        MinecraftForge.EVENT_BUS.register(this);
+        registerAsEriPerfsOwn(() -> MinecraftForge.EVENT_BUS.register(this));
         if (Boolean.getBoolean("bench.witness")) {
             Witness.start();
         }
@@ -251,6 +252,20 @@ public final class BenchMod {
         long key = event.getChunk().getPos().toLong();
         if (pending.remove(key)) {
             complete(key, System.nanoTime());
+        }
+    }
+
+    /** The bench only counts saves: EriPerf must not take it for a mod that needs every chunk written. */
+    private static void registerAsEriPerfsOwn(Runnable registration) {
+        if (!ModList.get().isLoaded("eriperf")) {
+            registration.run();
+            return;
+        }
+        try {
+            Class.forName("fr.eriniumgroup.eriperf.rewrites.chunkserializer.SerializerGuard")
+                    .getMethod("ownListeners", Runnable.class).invoke(null, registration);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("EriPerf is loaded without its save guard", e);
         }
     }
 

@@ -213,6 +213,19 @@ Les fichiers de région gardent leur format : un monde écrit avec le mod se rel
   (voir `mesures.md`). Cause : le fil de stockage écrit au fil de l'eau, là où l'`IOWorker` du jeu attend un temps mort ;
   2,5 fois plus de chunks sont donc écrits pendant le chargement, pour le même total. Comme chez C2ME.
 
+### Ajouts d'EriPerf au chargement (absents de C2ME)
+
+- **Cartes de hauteur** : à la relecture, le jeu demande de calculer un ensemble de cartes vide, et descend quand même à
+  travers l'air des 256 colonnes. `optschunkio.load` saute ce cas. Résultat identique : rien n'était écrit.
+- **Comptage des palettes** : le jeu compte les blocs de chaque section relue dans une table de hachage, un accès par
+  bloc ; un tableau fait le même compte pour les palettes d'au plus 256 entrées.
+- **Chunks intacts** (`optschunkio.keepUnchangedChunks`, éteint par défaut) : le jeu réécrit tout chunk complet relu.
+  Il n'est laissé sur disque que s'il a été lu à sa bonne place, avec sa lumière, sans conversion depuis une version
+  plus ancienne, sans bloc-entité, sans entité héritée, sans structure de départ, sans donnée de mod (capacités), et
+  qu'aucun autre mod n'écoute ni ne modifie la sauvegarde. Il est de nouveau marqué dès qu'un bloc ou la lumière
+  change, qu'un tick en attente s'exécute, que le post-traitement enregistré est consommé, ou que le temps d'habitation
+  augmente. Coût si c'est faux : un mod qui change les données d'un chunk sans le marquer perd ce changement.
+
 ## E5 : threading-chunkio
 
 Ce que Forge ajoute au jeu (évènements publiés dans la lecture et l'écriture d'un chunk, capabilities) interdit de reprendre

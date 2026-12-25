@@ -202,6 +202,12 @@ public final class Settings {
         if (!hideSync) {
             offSwitches.add("optschunkio.sync.");
         }
+        if (!config.getBoolean("optschunkio.keepUnchangedChunks", false,
+                "Do not save again a finished chunk that was read back and did not change: less work and fewer "
+                        + "disk writes. Off until tried with your mods: one that changes a chunk without marking it "
+                        + "relies on that write")) {
+            offSwitches.add("optschunkio.unchanged.");
+        }
 
         boolean threadedFeatures = config.getBoolean("threadingworldgen.allowThreadedFeatures", true,
                 "Generate decorations (trees, ores...) in parallel; turn off if a mod's decorations misbehave");
@@ -319,7 +325,8 @@ public final class Settings {
                     + "This changes which chunks get loaded, so the world is not identical to the game's";
             case REWRITES_CHUNKIO -> "Replaces the game's chunk reader and writer by one thread of its own, with the same files. "
                     + "On by default only with at least 2 worker threads";
-            case OPTS_CHUNKIO -> "Chunk compression choice, optional unsynchronized writes, cap on the writer's cache";
+            case OPTS_CHUNKIO -> "Chunk compression choice, optional unsynchronized writes, cap on the writer's cache, "
+                    + "cheaper reading of saved chunks";
             case THREADING_CHUNKIO -> "Reads chunks into game objects and writes them back on the mod's worker threads; "
                     + "Forge events and capabilities stay on the server thread";
             case THREADING_WORLDGEN -> "Generates several chunks at once on the mod's worker threads";

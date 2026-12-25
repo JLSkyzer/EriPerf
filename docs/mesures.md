@@ -795,6 +795,25 @@ la génération de l'Overworld : le Nether et l'End n'ont pas de nappes.
 Le même jour, deux profils d'après-midi ont donné 128 chunks/s sans le raccourci, contre 73 à 75 à tous les autres
 moments : cause non trouvée. On ne compare que des lancements faits à la suite.
 
+## Chunks intacts non réécrits (26/12/2026)
+
+`optschunkio.keepUnchangedChunks`, rechargement d'un monde sur le mini PC, serveur dédié, mod actif, 8 Go, deux
+lancements par réglage, alternés et à la suite (moyennes des passes non rejetées, 5 à 7 par lancement) :
+
+| Rechargement | Débit | Chunks réécrits | Cœurs occupés |
+|---|---|---|---|
+| Option éteinte | 1 712 et 1 751 chunks/s | 100 % | 9,0 et 8,9 |
+| Option allumée | **2 046 et 2 003 chunks/s (+ 17 %)** | 7,7 et 7,6 % | 6,2 et 6,7 |
+
+Les chunks encore réécrits contiennent surtout des blocs-entités ou un départ de structure, ou ont vu leur lumière
+arriver après leur mise en monde (environ 1 %). Un premier essai qui exigeait aussi l'absence de ticks et de
+post-traitement en attente réécrivait encore 99 % des chunks. Pas mesuré : un monde joué (coffres et fours plus
+nombreux), et le gain seul des deux allègements de lecture, actifs dans les deux colonnes.
+
+Sauvegarde vérifiée à part, option allumée, sur un serveur de développement arrêté puis relancé : les trois blocs
+posés dans des chunks relus sont retrouvés, un temps d'habitation augmenté seul est relu, un chunk voisin intact
+n'est pas réécrit (214 chunks réécrits sur 2 151 stockés).
+
 ## Pas encore mesuré
 
 Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures ; `threads.count` au-delà de la

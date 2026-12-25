@@ -22,6 +22,11 @@ au fil de l'eau, déchargement) et `opts-chunk-access` (demandes de chunk depuis
 Enfin la distance de vue : `notickvd` (au-delà de 32 chunks, les chunks lointains étant envoyés sans ticker) et
 `clientuncapvd` (curseur de distance d'affichage du client débloqué).
 
+**Au rechargement, sur demande** : `optschunkio.keepUnchangedChunks = true` ne réécrit plus les chunks relus qui n'ont
+pas changé (le jeu les réécrit tous). Mesuré sur le mini PC : 7,6 % de chunks réécrits au lieu de 100 %, rechargement
+17 % plus rapide, processeur occupé 9,0 cœurs → 6,4. Éteint par défaut : un mod qui modifie un chunk sans le signaler
+compte sur cette réécriture.
+
 Est aussi porté, mais **éteint par défaut** parce qu'expérimental : `rewrites-chunk-serializer`, qui sauvegarde un chunk
 sans construire ses balises. Il ne fait rien dès qu'un autre mod écoute la sauvegarde des chunks ; garder des copies du
 monde avant de l'allumer. Aucun gain de débit n'en est mesuré.
@@ -110,6 +115,7 @@ commentaire donne la valeur par défaut.
 | `optschunkio.chunkStreamVersion` | `-1` | Compression des chunks écrits : `-1` celle du jeu, `1` gzip, `2` zlib, `3` aucune |
 | `optschunkio.hideSyncDiskWrites` | `false` | `true` ignore `sync-chunk-writes` comme C2ME ; plus rapide, mais une coupure de courant peut abîmer les fichiers |
 | `optschunkio.chunkDataCacheSoftLimit`, `optschunkio.chunkDataCacheLimit` | `8192`, `32678` | Plafonds du cache de l'écrivain du jeu (utilisé quand `rewriteschunkio` est coupé) |
+| `optschunkio.keepUnchangedChunks` | `false` | `true` ne réécrit plus un chunk relu et non modifié : moins de calcul et d'écritures disque. À essayer avec vos mods (copie du monde d'abord) |
 | `optsworldgenvanilla.optimizeAquifer` | `true` | Calcul des nappes réécrit ; coupé tout seul avec `cavetweaks` |
 | `optsworldgenvanilla.useEndBiomeCache` | `true` | Cache des biomes de l'End ; à couper si un datapack les fait dépendre de la hauteur |
 | `optsallocs.fastNbtMaps` | `true` | Étiquettes NBT sur des collections fastutil ; coupé tout seul avec `lithium`, `canary` ou `radium` |
