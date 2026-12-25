@@ -68,6 +68,15 @@ minecraft {
                     jvmArgs "-XX:StartFlightRecording=settings=profile,dumponexit=true,filename=bench-${tag}.jfr",
                             "-Xlog:gc*:file=bench-${tag}-gc.log:time,uptime,level,tags"
                 }
+                // Options de la machine virtuelle à comparer, par exemple un autre ramasse-miettes : BENCH_JVM=-XX:+UseZGC.
+                if (System.getenv('BENCH_JVM')) {
+                    jvmArgs System.getenv('BENCH_JVM').tokenize(' ')
+                }
+                // Un mod tiers remappé pour le développement : ses mixins doivent l'être aussi.
+                if (System.getenv('BENCH_RENDERER')) {
+                    property 'mixin.env.remapRefMap', 'true'
+                    property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+                }
                 // Fils de fond de Minecraft, seulement si demandé.
                 if (System.getenv('BENCH_THREADS')) {
                     property 'max.bg.threads', System.getenv('BENCH_THREADS')
@@ -102,7 +111,16 @@ mixin {
     config 'eriperf.mixins.json'
 }
 
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    // Seulement pour mesurer à côté d'un mod de rendu (BENCH_RENDERER=embeddium), qui n'est jamais livré.
+    if (System.getenv('BENCH_RENDERER')) {
+        maven {
+            url = 'https://api.modrinth.com/maven'
+            content { includeGroup 'maven.modrinth' }
+        }
+    }
+}
 
 // MixinExtras (MIT) est livré dans le jar du mod (jarJar) ; Forge n'en fournit pas.
 jarJar.enable()
@@ -113,6 +131,10 @@ dependencies {
     compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:${mixinextras_version}"))
     implementation(jarJar("io.github.llamalad7:mixinextras-forge:${mixinextras_version}")) {
         jarJar.ranged(it, "[${mixinextras_version},)")
+    }
+
+    if (System.getenv('BENCH_RENDERER') == 'embeddium') {
+        runtimeOnly fg.deobf('maven.modrinth:embeddium:0.3.31+mc1.20.1')
     }
 
     benchTestImplementation sourceSets.bench.output
