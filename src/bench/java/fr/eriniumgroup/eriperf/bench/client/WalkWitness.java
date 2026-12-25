@@ -6,13 +6,16 @@ import com.mojang.logging.LogUtils;
 import fr.eriniumgroup.eriperf.bench.Frames;
 import fr.eriniumgroup.eriperf.bench.Measure;
 import fr.eriniumgroup.eriperf.bench.Route;
+import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraftforge.common.MinecraftForge;
@@ -34,7 +37,8 @@ import java.util.function.BooleanSupplier;
  * Joueur qui se déplace, en solo ({@code bench.mode=walk}) : en spectateur, il reste sur place, vole vite, plus vite,
  * puis saute loin, comme avec des élytres et une téléportation. Le client bouge lui-même son joueur, comme en jeu.
  * Chaque étape sort une ligne dans bench-results.jsonl : images par seconde, ticks du serveur, colonnes absentes
- * autour du joueur.
+ * autour du joueur. Avec {@code bench.film}, le jeu enregistre aussi dix images par seconde de chaque étape, à midi et
+ * sans nuages ; les vitesses d'un passage filmé ne se comparent pas à celles d'un passage ordinaire.
  */
 public final class WalkWitness {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -53,6 +57,9 @@ public final class WalkWitness {
             new Route.Leg("arrivee", 1200, 0, 4000),
             // De nouveau immobile, après tout le trajet : le coût à l'arrêt, bien chaud.
             new Route.Leg("repos2", 600, 0, 0));
+
+    private static final boolean FILM = Boolean.getBoolean("bench.film");
+    private static final long FILM_PERIOD = 100_000_000L;
 
     private final Frames frames;
     private final Route route = new Route(LEGS);
@@ -78,6 +85,9 @@ public final class WalkWitness {
     private double missingMax;
     private long sectionSum;
     private double targetZ;
+    /** Étape dont les images sont enregistrées, ou {@code null}. */
+    private String filmed;
+    private long nextImage;
 
     private WalkWitness(Frames frames) {
         this.frames = frames;
@@ -87,6 +97,9 @@ public final class WalkWitness {
         WalkWitness witness = new WalkWitness(frames);
         MinecraftForge.EVENT_BUS.addListener(witness::clientTick);
         MinecraftForge.EVENT_BUS.addListener(witness::serverTick);
+        if (FILM) {
+            MinecraftForge.EVENT_BUS.addListener(witness::renderTick);
+        }
         Thread load = new Thread(witness::watchLoad, "eriperfbench-charge");
         load.setDaemon(true);
         load.start();
@@ -119,7 +132,16 @@ public final class WalkWitness {
                 ServerLevel level = player.serverLevel();
                 BlockPos spawn = level.getSharedSpawnPos();
                 player.teleportTo(level, spawn.getX(), ALTITUDE, spawn.getZ(), EAST, DOWN);
+                if (FILM) {
+                    level.setDayTime(6000);
+                    level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, server);
+                    level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, server);
+                    level.setWeatherParameters(1_000_000, 0, false, false);
+                }
             });
+            if (FILM) {
+                mc.options.cloudStatus().set(CloudStatus.OFF);
+            }
             return;
         }
         mc.player.setYRot(EAST);
@@ -176,6 +198,7 @@ public final class WalkWitness {
         cpu0 = os().getProcessCpuTime();
         legStart = System.nanoTime();
         frames.begin();
+        filmed = leg.name();
         log("debut " + leg.name() + " x=" + (int) mc.player.getX() + " z=" + (int) mc.player.getZ());
         if (leg.jump() != 0) {
             targetZ = mc.player.getZ() + leg.jump();
@@ -184,6 +207,20 @@ public final class WalkWitness {
                 player.teleportTo(player.serverLevel(), player.getX(), ALTITUDE, player.getZ() + leg.jump(), EAST, DOWN);
             });
         }
+    }
+
+    /** Le nom de l'image donne l'étape et les millisecondes depuis son début : le montage s'y cale. */
+    private void renderTick(TickEvent.RenderTickEvent event) {
+        long now = System.nanoTime();
+        if (event.phase != TickEvent.Phase.END || filmed == null || now < nextImage) {
+            return;
+        }
+        nextImage = now + FILM_PERIOD;
+        Minecraft mc = Minecraft.getInstance();
+        String name = String.format("film-%s-%s-%06d.png", System.getProperty("bench.tag", "walk"), filmed,
+                (now - legStart) / 1_000_000);
+        Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), message -> {
+        });
     }
 
     private void sample(Minecraft mc) {
@@ -232,6 +269,7 @@ public final class WalkWitness {
 
     private void record(Minecraft mc, Route.Leg leg) {
         Frames.Fps fps = frames.end();
+        filmed = null;
         double seconds = (System.nanoTime() - legStart) / 1e9;
         double cpu = (os().getProcessCpuTime() - cpu0) / 1e9;
         double[] sorted;

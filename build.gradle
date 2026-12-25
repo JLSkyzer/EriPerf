@@ -68,6 +68,10 @@ minecraft {
                     jvmArgs "-XX:StartFlightRecording=settings=profile,dumponexit=true,filename=bench-${tag}.jfr",
                             "-Xlog:gc*:file=bench-${tag}-gc.log:time,uptime,level,tags"
                 }
+                // Images du trajet du mode walk, pour une vidéo : BENCH_FILM=true.
+                if (System.getenv('BENCH_FILM') == 'true') {
+                    property 'bench.film', 'true'
+                }
                 // Options de la machine virtuelle à comparer, par exemple un autre ramasse-miettes : BENCH_JVM=-XX:+UseZGC.
                 if (System.getenv('BENCH_JVM')) {
                     jvmArgs System.getenv('BENCH_JVM').tokenize(' ')
