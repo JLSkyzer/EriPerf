@@ -7,6 +7,7 @@ package fr.eriniumgroup.eriperf.mixin.optsworldgenvanilla.aquifer;
 import javax.annotation.Nullable;
 
 import fr.eriniumgroup.eriperf.mixin.optsworldgenvanilla.FluidStatusAccessor;
+import fr.eriniumgroup.eriperf.optsworldgenvanilla.UniformLayers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Blocks;
@@ -23,7 +24,8 @@ import org.spongepowered.asm.mixin.Unique;
 /**
  * {@code computeSubstance} of the game's aquifer, without the {@code MutableDouble} (and the boxed {@code Double}
  * read back at every pressure). Every comparison, product and call happens in the game's order: the result is the
- * same.
+ * same. High above the ground and the water, where every cell around holds one level, the block is empty without
+ * looking for the nearest cells (not in C2ME); the fluid update flag of such a block is found when it is read.
  * {@code computeFluid} is deliberately left to the game (C2ME's copy drops its deep dark test).
  */
 @Mixin(Aquifer.NoiseBasedAquifer.class)
@@ -45,6 +47,21 @@ public abstract class MixinNoiseBasedAquifer {
     protected DensityFunction barrierNoise;
     @Shadow
     protected boolean shouldScheduleFluidUpdate;
+    @Shadow
+    @Final
+    protected int minGridX;
+    @Shadow
+    @Final
+    protected int minGridY;
+    @Shadow
+    @Final
+    protected int minGridZ;
+    @Shadow
+    @Final
+    protected int gridSizeX;
+    @Shadow
+    @Final
+    protected int gridSizeZ;
 
     @Shadow
     protected abstract int getIndex(int gridX, int gridY, int gridZ);
@@ -56,6 +73,21 @@ public abstract class MixinNoiseBasedAquifer {
     @Unique
     private double eriperf$barrier;
 
+    @Unique
+    private UniformLayers eriperf$layers;
+
+    /** The last block took the shortcut: its flag has not been looked for yet. */
+    @Unique
+    private boolean eriperf$flagOwed;
+    @Unique
+    private boolean eriperf$searching;
+    @Unique
+    private int eriperf$owedX;
+    @Unique
+    private int eriperf$owedY;
+    @Unique
+    private int eriperf$owedZ;
+
     /**
      * @author ishland
      * @reason fewer allocations and lookups, same results
@@ -66,11 +98,13 @@ public abstract class MixinNoiseBasedAquifer {
         final int blockX = context.blockX();
         final int blockY = context.blockY();
         final int blockZ = context.blockZ();
+        this.eriperf$flagOwed = false;
         if (density > 0.0) {
             this.shouldScheduleFluidUpdate = false;
             return null;
         }
-        if (this.globalFluidPicker.computeFluid(blockX, blockY, blockZ).at(blockY).is(Blocks.LAVA)) {
+        final Aquifer.FluidStatus global = this.globalFluidPicker.computeFluid(blockX, blockY, blockZ);
+        if (global.at(blockY).is(Blocks.LAVA)) {
             this.shouldScheduleFluidUpdate = false;
             return Blocks.LAVA.defaultBlockState();
         }
@@ -78,6 +112,17 @@ public abstract class MixinNoiseBasedAquifer {
         final int gridX = Math.floorDiv(blockX - 5, 16);
         final int gridY = Math.floorDiv(blockY + 1, 12);
         final int gridZ = Math.floorDiv(blockZ - 5, 16);
+        // Only worth asking where the sea itself is below the block.
+        if (!this.eriperf$searching
+                && blockY >= ((FluidStatusAccessor) (Object) global).eriperf$fluidLevel()
+                && this.eriperf$layers().emptyAround(gridY, blockY)) {
+            // The flag still counts: a carver places lava without asking and reads the flag of the block before.
+            this.eriperf$flagOwed = true;
+            this.eriperf$owedX = blockX;
+            this.eriperf$owedY = blockY;
+            this.eriperf$owedZ = blockZ;
+            return Blocks.AIR.defaultBlockState();
+        }
         int nearest = Integer.MAX_VALUE;
         int second = Integer.MAX_VALUE;
         int third = Integer.MAX_VALUE;
@@ -90,14 +135,7 @@ public abstract class MixinNoiseBasedAquifer {
                     final int cellX = gridX + dx;
                     final int cellY = gridY + dy;
                     final int cellZ = gridZ + dz;
-                    final int index = this.getIndex(cellX, cellY, cellZ);
-                    long packed = this.aquiferLocationCache[index];
-                    if (packed == Long.MAX_VALUE) {
-                        final RandomSource random = this.positionalRandomFactory.at(cellX, cellY, cellZ);
-                        packed = BlockPos.asLong(cellX * 16 + random.nextInt(10), cellY * 12 + random.nextInt(9),
-                                cellZ * 16 + random.nextInt(10));
-                        this.aquiferLocationCache[index] = packed;
-                    }
+                    final long packed = this.eriperf$location(cellX, cellY, cellZ);
                     final int offsetX = BlockPos.getX(packed) - blockX;
                     final int offsetY = BlockPos.getY(packed) - blockY;
                     final int offsetZ = BlockPos.getZ(packed) - blockZ;
@@ -163,6 +201,53 @@ public abstract class MixinNoiseBasedAquifer {
         }
         this.shouldScheduleFluidUpdate = true;
         return state;
+    }
+
+    /**
+     * @author EriPerf
+     * @reason the flag of a block that took the shortcut is looked for only when read
+     */
+    @Overwrite
+    public boolean shouldScheduleFluidUpdate() {
+        if (this.eriperf$flagOwed) {
+            // The full search for that block, which sets the flag as the game does.
+            this.eriperf$searching = true;
+            this.computeSubstance(new DensityFunction.SinglePointContext(this.eriperf$owedX, this.eriperf$owedY,
+                    this.eriperf$owedZ), 0.0);
+            this.eriperf$searching = false;
+        }
+        return this.shouldScheduleFluidUpdate;
+    }
+
+    /** The position of a cell's aquifer, drawn as the game draws it. */
+    @Unique
+    private long eriperf$location(int cellX, int cellY, int cellZ) {
+        final int index = this.getIndex(cellX, cellY, cellZ);
+        long packed = this.aquiferLocationCache[index];
+        if (packed == Long.MAX_VALUE) {
+            final RandomSource random = this.positionalRandomFactory.at(cellX, cellY, cellZ);
+            packed = BlockPos.asLong(cellX * 16 + random.nextInt(10), cellY * 12 + random.nextInt(9),
+                    cellZ * 16 + random.nextInt(10));
+            this.aquiferLocationCache[index] = packed;
+        }
+        return packed;
+    }
+
+    @Unique
+    private UniformLayers eriperf$layers() {
+        if (this.eriperf$layers == null) {
+            final int cells = this.gridSizeX * this.gridSizeZ;
+            this.eriperf$layers = new UniformLayers(this.minGridY, this.aquiferLocationCache.length / cells, cells,
+                    this::eriperf$cellLevel);
+        }
+        return this.eriperf$layers;
+    }
+
+    @Unique
+    private int eriperf$cellLevel(int cell, int gridY) {
+        final long packed = this.eriperf$location(this.minGridX + cell % this.gridSizeX, gridY,
+                this.minGridZ + cell / this.gridSizeX);
+        return ((FluidStatusAccessor) (Object) this.getAquiferStatus(packed)).eriperf$fluidLevel();
     }
 
     /** {@code Aquifer.NoiseBasedAquifer.similarity}. */

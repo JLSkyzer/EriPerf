@@ -39,6 +39,12 @@ résultat, EriPerf garde le code du jeu ou en fait une réécriture qui rend exa
   `Double` emballé relu à chaque calcul de pression) ; les appels à `at()` et `getAquiferStatus()` sont ceux du
   jeu, dans le même ordre. `computeFluid` reste celui du jeu. Réglage
   `optsworldgenvanilla.optimizeAquifer`, coupé tout seul si le mod `cavetweaks` est installé.
+  **En plus de C2ME** : loin au-dessus de l'eau et du sol, les trois couches de cellules autour du bloc ont le même
+  niveau de fluide ; le jeu n'y trouve aucune pression et rend de l'air. Le mod le constate une fois par couche et
+  répond sans chercher les trois cellules les plus proches (`UniformLayers`). L'indicateur « fluide à mettre à
+  jour » d'un tel bloc n'est cherché que s'il est lu : les grottes posent leur lave sans interroger les nappes et
+  relisent l'indicateur du bloc précédent. Un premier essai le mettait à faux : la comparaison du monde l'a refusé
+  (175 positions à retraiter en moins ou en plus après les grottes).
 - **Biomes de l'End** : cache par fil, clé (x, z) sans la hauteur, comme C2ME. Exact tant que l'érosion de
   l'End ne dépend pas de la hauteur (vrai en vanilla). La clé ne contient pas non plus l'échantillonneur de climat :
   faux si une même source de biomes servait avec deux graines (un mod de graine par dimension ; en vanilla la

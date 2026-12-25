@@ -773,6 +773,28 @@ redevient aussi lent que sans le mod.
 - Limiter plutôt le nombre de chunks en cours par les tickets de joueur (2, puis 1, à la place de 4) ne freine presque
   pas : essayé et écarté.
 
+## Raccourci des nappes, loin au-dessus du sol (25/12/2026)
+
+Profil de génération (serveur dédié, JFR, mod actif) : `computeSubstance` des nappes et ce qu'il appelle prennent
+environ 23 % du calcul des fils de fond. La hauteur préliminaire du terrain, un temps suspectée, ne pèse presque rien
+une fois isolée (0,1 %).
+
+Le raccourci (voir `docs/ecarts-c2me.md`) répond « de l'air » dès que les cellules autour du bloc ont toutes le même
+niveau de fluide. Mesure sur le mini PC, serveur dédié, mod actif, 8 Go, terrain neuf, quatre passes par lancement
+(20 736 chunks), les deux lancements à la suite, aucune passe rejetée :
+
+| Génération | Débit | Par passe |
+|---|---|---|
+| Sans le raccourci | 73,3 chunks/s | 72,2 à 74,6 |
+| Avec le raccourci | **83,7 chunks/s (+ 14 %)** | 82,4 à 85,3 |
+
+Une première version, fausse sur un indicateur (voir `docs/ecarts-c2me.md`), avait donné + 17 % sur deux lancements
+par réglage ; elle n'est pas comptée. Un seul lancement par réglage pour la version retenue. Gain attendu seulement à
+la génération de l'Overworld : le Nether et l'End n'ont pas de nappes.
+
+Le même jour, deux profils d'après-midi ont donné 128 chunks/s sans le raccourci, contre 73 à 75 à tous les autres
+moments : cause non trouvée. On ne compare que des lancements faits à la suite.
+
 ## Pas encore mesuré
 
 Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures ; `threads.count` au-delà de la
