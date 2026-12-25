@@ -37,6 +37,12 @@ partie jouée ne sont pas essayés. `Canary` et `Radium` (portages de Lithium) d
 désactive le `player_chunk_tick` de Radium comme C2ME le fait pour Lithium. La génération parallèle envoie les évènements de génération depuis plusieurs fils à la
 fois : si un mod ne le supporte pas, `threadingworldgen.oneAtATime` remet la seule étape concernée en file.
 
+En solo, joueur en mouvement sur le même mini PC, avec Embeddium : sur du terrain jamais généré, à 32 blocs par seconde,
+le terrain reste affiché (moins de 1 % de colonnes absentes contre 26 % sans le mod) avec les mêmes images les plus
+lentes, et la vue revient en 11 s au lieu de 27 après un saut lointain. La moyenne d'images par seconde est plus basse
+quand le mod affiche plus de terrain. **Sans mod de rendu, ce vol coûte beaucoup d'images par seconde** : installer
+Embeddium avec EriPerf.
+
 ## Construire
 
 Java 17 requis.

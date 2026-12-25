@@ -686,7 +686,7 @@ Face aux objectifs du cahier des charges (fixés sur le Ryzen 7 5800X ; ici, seu
 
 | Objectif | Résultat sur le mini PC |
 |---|---|
-| Même monde | CARVERS conforme (overworld) ; l'essai complet s'est arrêté sur un blocage au démarrage, corrigé depuis ; à refaire |
+| Même monde | conforme : overworld, Nether et End, avant décorations et monde terminé (refait le 25/12) |
 | Génération × 2,5 | **non atteint** : × 1,8 (serveur), × 1,5 (solo). Le processeur est plein (7,6 cœurs sur 8 le 23/12) |
 | Rechargement × 1,4 | atteint : × 4,6 |
 | Rechargement : 95 % des ticks sous 50 ms | **non atteint** : p95 à 78 ms (54 avec le déchargement étalé remis) |
@@ -695,6 +695,61 @@ Face aux objectifs du cahier des charges (fixés sur le Ryzen 7 5800X ; ici, seu
 Réserves : en solo, 1 passe sur 8 à 1 sur 2 a été écartée selon le cas (charge extérieure de 9 à 15 % avec le mod, origine
 non identifiée) ; la troisième manche solo n'a aucune passe de génération retenue avec le mod (79,2 chunks/s avec elles).
 Aucune mesure sur le Ryzen 7 5800X.
+
+## Joueur qui se déplace, en solo (25/12/2026)
+
+Ce que voit et subit un joueur : `tools/bench.ps1 -Side solo -Mode walk`. Le joueur, en spectateur à vue 12, reste
+30 s immobile, vole 45 s à 32 blocs/s, 20 s à 100 blocs/s, saute de 4 000 blocs, puis reste immobile. Chaque monde est
+parcouru une fois neuf, puis relancé. Mini PC (processeur de portable à 8 cœurs, puce graphique intégrée), `-Xmx8G`,
+G1. « Trous » : part des colonnes de la vue absentes autour du joueur, en moyenne sur l'étape.
+
+Charge extérieure au jeu de 6 à 24 % pendant ces passages, au-dessus du seuil du banc (8,5 %) qui les marque
+« rejetés » : ce sont des ordres de grandeur. Les images par seconde ne se comparent vraiment qu'à vue égale, puisqu'un
+jeu qui n'affiche pas le terrain dessine moins, donc plus vite.
+
+### Avec Embeddium des deux côtés (deux manches : première / seconde)
+
+Images par seconde moyennes, puis 1 % les plus lentes, puis trous. Embeddium 0.3.31 n'est pas livré avec EriPerf.
+
+| Étape | Sans le mod | Avec le mod |
+|---|---|---|
+| Neuf, 32 blocs/s | 543 / 551 fps, 84 / 76, 26 / 27 % | 345 / 345 fps, 85 / 84, 0,4 / 0,1 % |
+| Neuf, 100 blocs/s | 1172 / 1185 fps, 136 / 137, 94 / 94 % | 1148 / 1155 fps, 216 / 235, 73 / 72 % |
+| Neuf, saut : vue complète | 27,2 / 27,2 s | 11,0 / 11,4 s |
+| Relu, 32 blocs/s | 355 / 359 fps, 94 / 92, 0 % | 394 / 405 fps, 125 / 134, 0 % |
+| Relu, 100 blocs/s | 1117 / 1135 fps, 232 / 213, 64 / 64 % | 708 / 704 fps, 126 / 122, 48 / 48 % |
+| Relu, saut : vue complète | 3,6 / 3,2 s | 2,0 / 1,8 s |
+| Immobile, après le trajet | 502 à 513 fps, 181 à 224 | 503 à 515 fps, 191 à 219 |
+
+- Terrain neuf à 32 blocs/s : mêmes 1 % lents, le terrain reste affiché. La moyenne est plus basse (345 contre 543)
+  parce qu'environ deux fois plus de terrain est dessiné (540 sections contre 250).
+- À 100 blocs/s sur terrain neuf, cette machine ne suit ni avec ni sans le mod.
+- Relu à 100 blocs/s : le mod charge plus de terrain (80 sections contre 30), avec moins d'images par seconde.
+
+### Sans mod de rendu (une manche, 24/12)
+
+| Étape | Sans le mod | Avec le mod |
+|---|---|---|
+| Immobile (début / fin), fps | 221 / 238 | 213 / 227 |
+| Neuf, 32 blocs/s : fps, 1 %, trous | 288, 41, 27 % | 96, 21, 3 % |
+| Neuf, saut : vue complète | 25,2 s | 12,2 s |
+| Relu, 32 blocs/s : fps, 1 %, trous | 122, 23, 0 % | 133, 26, 0 % |
+| Relu, 100 blocs/s : fps, trous | 968, 64 % | 291, 45 % |
+| Relu, saut : vue complète | 3,3 s | 2,3 s |
+
+**Sans Embeddium, voler sur du terrain neuf coûte nettement plus d'images par seconde avec le mod** (96 contre 288,
+1 % lents 21 contre 41) : le moteur de rendu du jeu maille tout le terrain que le mod fournit en plus. Un profil de ce
+vol montre que le mod alloue plus (116 Go contre 70 Go en 45 s), mais que la part de la génération du monde baisse
+(13 Go contre 24 Go) et que celle du rendu côté client monte (86 Go contre 31 Go) ; les images lentes viennent des
+pauses du ramasse-miettes (26 pauses contre 16). Avec `threads.count = 3` : 171 fps, mais 20 % de trous, et le saut
+redevient aussi lent que sans le mod.
+
+### Essais écartés
+
+- **ZGC** (`-XX:+UseZGC`, Java 17) : images par seconde divisées par deux, même à l'arrêt (219 contre 438). À ne pas
+  conseiller sur ce genre de machine.
+- Lever la limite de 4 chunks en cours par les tickets des joueurs (32 puis 256) : moins de trous sur terrain déjà
+  généré, mais moins d'images par seconde, et un saut plus lent sur terrain neuf. Retiré.
 
 ## Pas encore mesuré
 
