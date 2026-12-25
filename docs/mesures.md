@@ -751,6 +751,28 @@ redevient aussi lent que sans le mod.
 - Lever la limite de 4 chunks en cours par les tickets des joueurs (32 puis 256) : moins de trous sur terrain déjà
   généré, mais moins d'images par seconde, et un saut plus lent sur terrain neuf. Retiré.
 
+## Plafond de chargement (25/12/2026)
+
+`loading.chunksPerSecond` plafonne les chunks demandés autour des joueurs : les tickets de joueur et ceux de
+`notickvd`. Même scénario `walk`, avec Embeddium, mêmes réglages de machine ; une manche par plafond (deux pour
+« rapide » et aucune nouvelle sans le mod : ces chiffres sont ceux de la manche de la nuit précédente).
+
+| Étape | Sans le mod | Rapide | Freiné (150) | Très freiné (60) |
+|---|---|---|---|---|
+| Neuf, 32 blocs/s : fps, 1 % | 551, 76 | 345 à 352, 84 à 97 | 344, 93 | 397, 100 |
+| Neuf, 32 blocs/s : trous | 27 % | 0,1 à 0,2 % | 0,1 % | 6,6 % |
+| Neuf, saut : vue complète | 27,2 s | 11,2 à 11,4 s | 12,2 s | 13,1 s |
+| Relu, saut : fps, 1 % | 866, 169 | 641 à 643, 90 à 99 | 700, 158 | 774, 191 |
+| Relu, saut : vue complète | 3,2 s | 1,8 à 2,0 s | 3,6 s | 7,4 s |
+
+- Freiné ne change presque rien au vol ; il adoucit les à-coups après un saut sur terrain déjà généré.
+- Très freiné rend des images par seconde au prix d'un terrain plus lent à apparaître ; il reste devant le jeu seul sur
+  terrain neuf, et derrière lui sur terrain déjà généré.
+- Aucun plafond ne donne à la fois les images du jeu seul et le terrain du mod : les images en moins en vol viennent
+  surtout du terrain affiché en plus.
+- Limiter plutôt le nombre de chunks en cours par les tickets de joueur (2, puis 1, à la place de 4) ne freine presque
+  pas : essayé et écarté.
+
 ## Pas encore mesuré
 
 Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures ; `threads.count` au-delà de la

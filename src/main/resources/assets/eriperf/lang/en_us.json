@@ -1,0 +1,11 @@
+{
+  "eriperf.loading.title": "EriPerf: chunk loading",
+  "eriperf.loading.button": "Chunk loading",
+  "eriperf.loading.note": "For the worlds hosted by this computer. The world is the same at any pace.",
+  "eriperf.loading.fast": "Fast",
+  "eriperf.loading.fast.tooltip": "Terrain arrives as fast as the machine can. Frames per second drop more while it loads.",
+  "eriperf.loading.throttled": "Throttled",
+  "eriperf.loading.throttled.tooltip": "At most 150 chunks a second: smoother after a teleport, a little slower to fill the view.",
+  "eriperf.loading.very-throttled": "Very throttled",
+  "eriperf.loading.very-throttled.tooltip": "At most 60 chunks a second: more frames per second, terrain takes longer to appear."
+}

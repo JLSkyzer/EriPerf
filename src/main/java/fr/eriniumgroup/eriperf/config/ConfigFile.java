@@ -82,6 +82,20 @@ public final class ConfigFile {
         return CommentedFileConfig.builder(file).preserveInsertionOrder().sync().build();
     }
 
+    /**
+     * Writes one value into the file, for a choice made while the game runs. The rest of the file stays as it is,
+     * comments included.
+     */
+    public static void store(Path file, String key, Object value, Consumer<String> warn) {
+        try (CommentedFileConfig config = build(file)) {
+            config.load();
+            config.set(key, value);
+            config.save();
+        } catch (RuntimeException e) {
+            warn.accept("Cannot write " + key + " to the config file (" + e.getMessage() + ")");
+        }
+    }
+
     /** The name the file was moved to, or {@code null} if it cannot be moved. */
     private static String setAside(Path file) {
         Path backup = file.resolveSibling(file.getFileName() + ".bak");

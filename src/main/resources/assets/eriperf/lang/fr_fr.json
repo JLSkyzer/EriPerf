@@ -1,0 +1,11 @@
+{
+  "eriperf.loading.title": "EriPerf : chargement des chunks",
+  "eriperf.loading.button": "Chargement des chunks",
+  "eriperf.loading.note": "Pour les mondes hébergés par cet ordinateur. Le monde est le même à toute vitesse.",
+  "eriperf.loading.fast": "Rapide",
+  "eriperf.loading.fast.tooltip": "Le terrain arrive aussi vite que la machine le peut. Les images par seconde baissent davantage pendant ce temps.",
+  "eriperf.loading.throttled": "Freiné",
+  "eriperf.loading.throttled.tooltip": "150 chunks par seconde au plus : plus fluide après une téléportation, la vue se remplit un peu moins vite.",
+  "eriperf.loading.very-throttled": "Très freiné",
+  "eriperf.loading.very-throttled.tooltip": "60 chunks par seconde au plus : plus d'images par seconde, le terrain met plus de temps à apparaître."
+}

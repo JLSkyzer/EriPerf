@@ -65,6 +65,19 @@ class ConfigFileTest {
     }
 
     @Test
+    void oneValueStoredLaterLeavesTheRestOfTheFileAsItWas() throws IOException {
+        write("version = 1\n# kept\n[a]\nflag = false\n[loading]\nchunksPerSecond = \"default\"\n");
+
+        ConfigFile.store(file(), "loading.chunksPerSecond", 60, warnings::add);
+
+        String text = Files.readString(file());
+        assertTrue(text.contains("chunksPerSecond = 60"), text);
+        assertTrue(text.contains("flag = false"), text);
+        assertTrue(text.contains("# kept"), text);
+        assertTrue(warnings.isEmpty(), warnings.toString());
+    }
+
+    @Test
     void invalidValueFallsBackToTheDefaultAndSaysSo() throws IOException {
         write("version = 1\n[a]\nflag = \"maybe\"\nnumber = 0\nchoice = \"nope\"\n");
         ConfigFile config = open();

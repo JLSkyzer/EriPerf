@@ -43,6 +43,12 @@ lentes, et la vue revient en 11 s au lieu de 27 après un saut lointain. La moye
 quand le mod affiche plus de terrain. **Sans mod de rendu, ce vol coûte beaucoup d'images par seconde** : installer
 Embeddium avec EriPerf.
 
+**Au joueur de choisir** entre un terrain qui arrive plus vite et plus d'images par seconde pendant qu'il charge : dans
+la liste des mods, bouton « Config » d'EriPerf, ou `/eriperf loading fast | throttled | very-throttled` (rapide, par
+défaut ; freiné, 150 chunks par seconde au plus ; très freiné, 60). Un autre plafond se règle avec
+`/eriperf loading <chunks par seconde>` ou `loading.chunksPerSecond` dans `config/eriperf.toml`. Le choix est gardé d'un
+lancement à l'autre ; le monde est le même à tout rythme. Sur un serveur, c'est le réglage du serveur qui compte.
+
 ## Construire
 
 Java 17 requis.

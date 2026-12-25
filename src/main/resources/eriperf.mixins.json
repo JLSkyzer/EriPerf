@@ -89,6 +89,7 @@
     "threadingworldgen.MixinServerChunkCache",
     "optsscheduling.unload.MixinChunkMap",
     "optsscheduling.unload.allatonce.MixinChunkMap",
+    "optsscheduling.loadingpace.MixinDistanceManager",
     "optsscheduling.midtick.MixinMinecraftServer",
     "optsscheduling.midtick.MixinServerChunkCache",
     "optsscheduling.midtick.MixinServerLevel",

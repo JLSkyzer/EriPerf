@@ -4,10 +4,13 @@ import com.mojang.logging.LogUtils;
 import fr.eriniumgroup.eriperf.base.CounterEvents;
 import fr.eriniumgroup.eriperf.base.ModModule;
 import fr.eriniumgroup.eriperf.base.Settings;
+import fr.eriniumgroup.eriperf.client.LoadingScreen;
 import fr.eriniumgroup.eriperf.serverutils.EriPerfCommands;
 import fr.eriniumgroup.eriperf.rewrites.chunkserializer.SerializerGuard;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
@@ -31,6 +34,11 @@ public final class EriPerf {
         }
         if (settings.enabled(ModModule.SERVER_UTILS)) {
             MinecraftForge.EVENT_BUS.register(EriPerfCommands.class);
+        }
+        // The "Config" button of the mod list. A plain test of the side: DistExecutor.safeRunWhenOn loads the
+        // screen on a dedicated server too in a development environment, and the server stops there.
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            LoadingScreen.register();
         }
     }
 

@@ -4,6 +4,7 @@
  */
 package fr.eriniumgroup.eriperf.notickvd;
 
+import fr.eriniumgroup.eriperf.base.LoadingPace;
 import fr.eriniumgroup.eriperf.base.Settings;
 import fr.eriniumgroup.eriperf.threading.worldgen.DynamicPriorityQueue;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
@@ -128,11 +129,16 @@ final class PlayerNoTickDistanceMap extends net.minecraft.server.level.ChunkTrac
         this.toRemove.clear();
         this.loading.removeIf(CompletableFuture::isDone);
         while (this.loading.size() < Settings.get().noTickMaxConcurrentChunkLoads()) {
+            // The pace is asked again at the next tick.
+            if (!LoadingPace.players().ready()) {
+                break;
+            }
             ChunkPos pos = this.toAdd.dequeue();
             if (pos == null) {
                 break;
             }
             if (this.ticketed.add(pos.toLong())) {
+                LoadingPace.players().take();
                 load(pos);
                 changed = true;
             }

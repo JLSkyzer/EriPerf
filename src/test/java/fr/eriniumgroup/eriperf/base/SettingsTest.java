@@ -174,6 +174,16 @@ class SettingsTest {
     }
 
     @Test
+    void theSurroundingsOfAPlayerLoadAsFastAsPossibleUnlessAPaceIsSet() throws IOException {
+        Settings byDefault = read(null, Map.of());
+        Files.delete(dir.resolve("eriperf.toml"));
+        Settings paced = read("version = 1\n[loading]\nchunksPerSecond = 150\n", Map.of());
+
+        assertEquals(0, byDefault.chunksPerSecond());
+        assertEquals(150, paced.chunksPerSecond());
+    }
+
+    @Test
     void theAutoSaveDelayIsNotShorterThanTheGamesOwnWaitBetweenTwoSaves() throws IOException {
         Settings settings = read("version = 1\n[optsscheduling]\nautoSaveDelayMillis = 0\n", Map.of());
 
