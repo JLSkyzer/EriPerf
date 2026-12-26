@@ -836,3 +836,16 @@ formule ; génération parallèle sur le Ryzen 7 5800X.
 
 Le gain de `rewrites-chunk-serializer` sur les débits : le mod de mesure écoute la sauvegarde des chunks, le module se
 retire donc pendant les mesures.
+
+## Génération rapide : cellules deux fois plus larges (26/12/2026)
+
+Mini PC (Ryzen 7 PRO 6850U), serveur dédié, 8 Go, génération de terrain neuf, deux lancements de chaque, alternés.
+
+| Monde | Lancement 1 | Lancement 2 |
+|---|---|---|
+| Normal | 85,2 chunks/s | 85,8 chunks/s |
+| Rapide | 97,3 chunks/s | 95,5 chunks/s |
+
+Soit + 11 à + 14 % ; 7,4 cœurs occupés dans les deux cas. Moyennes sur **toutes** les passes : la plupart ont été
+rejetées pour 6 à 7 % de charge extérieure, à lire comme un ordre de grandeur. Différences de terrain :
+`docs/generation-rapide.md`.

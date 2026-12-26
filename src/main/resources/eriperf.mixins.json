@@ -10,6 +10,7 @@
     "rewriteschunkserializer.MixinChunkMap",
     "base.MixinChunkStatus",
     "base.MixinMinecraftServer",
+    "base.fastworldgen.NoiseGeneratorSettingsAccessor",
     "optsmath.MixinImprovedNoise",
     "optsmath.MixinPerlinNoise",
     "optsworldgengeneral.MixinPositionalRandomFactory",
@@ -123,6 +124,8 @@
     "notickvd.MixinLevelChunk"
   ],
   "client": [
+    "base.fastworldgen.MixinCreateWorldScreen",
+    "base.fastworldgen.MixinWorldTab",
     "clientuncapvd.MixinOptions",
     "clientuncapvd.MixinSodiumGameOptionPages"
   ],

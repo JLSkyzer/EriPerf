@@ -27,6 +27,11 @@ pas changé (le jeu les réécrit tous). Mesuré sur le mini PC : 7,6 % de chunk
 17 % plus rapide, processeur occupé 9,0 cœurs → 6,4. Éteint par défaut : un mod qui modifie un chunk sans le signaler
 compte sur cette réécriture.
 
+**Génération rapide, sur demande** : à la création d'un monde (bouton dans l'onglet « Monde », ou
+`fastworldgen.newWorlds = true` sur un serveur), le terrain est calculé sur des cellules deux fois plus larges :
+environ 10 % plus vite, pour un terrain un peu différent. Désactivée par défaut, jamais appliquée à un monde
+existant. Différences mesurées et limites : `docs/generation-rapide.md`.
+
 Est aussi porté, mais **éteint par défaut** parce qu'expérimental : `rewrites-chunk-serializer`, qui sauvegarde un chunk
 sans construire ses balises. Il ne fait rien dès qu'un autre mod écoute la sauvegarde des chunks ; garder des copies du
 monde avant de l'allumer. Aucun gain de débit n'en est mesuré.
@@ -120,6 +125,7 @@ commentaire donne la valeur par défaut.
 | `optsworldgenvanilla.shareSurfaceHeights` | `true` | La hauteur du sol d'une colonne est calculée une fois pour tous les chunks voisins qui la demandent ; à couper si les fonctions de densité d'un mod dépendent du chunk généré |
 | `optsworldgenvanilla.useEndBiomeCache` | `true` | Cache des biomes de l'End ; à couper si un datapack les fait dépendre de la hauteur |
 | `optsallocs.fastNbtMaps` | `true` | Étiquettes NBT sur des collections fastutil ; coupé tout seul avec `lithium`, `canary` ou `radium` |
+| `fastworldgen.newWorlds` | `false` | Les mondes créés ensuite ont la génération rapide (`docs/generation-rapide.md`) ; un monde existant ne change jamais. Coupé avec `base.enabled` |
 | `log.base`, `log.serverutils` | `false` | Journal détaillé d'un module |
 
 Un réglage peut être imposé au lancement : `-Deriperf.config.<réglage>=<valeur>`. Un fichier illisible est gardé en

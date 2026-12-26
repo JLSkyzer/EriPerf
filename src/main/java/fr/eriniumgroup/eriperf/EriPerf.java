@@ -5,6 +5,7 @@ import fr.eriniumgroup.eriperf.base.CounterEvents;
 import fr.eriniumgroup.eriperf.base.ModModule;
 import fr.eriniumgroup.eriperf.base.Settings;
 import fr.eriniumgroup.eriperf.client.LoadingScreen;
+import fr.eriniumgroup.eriperf.fastworldgen.FastWorldgenEvents;
 import fr.eriniumgroup.eriperf.serverutils.EriPerfCommands;
 import fr.eriniumgroup.eriperf.rewrites.chunkserializer.SerializerGuard;
 import net.minecraftforge.api.distmarker.Dist;
@@ -31,6 +32,10 @@ public final class EriPerf {
         if (settings.counters()) {
             // Our own save listener must not count as a mod's for rewrites-chunk-serializer.
             SerializerGuard.ownListeners(() -> MinecraftForge.EVENT_BUS.register(CounterEvents.class));
+        }
+        // With the accessor it needs, part of base.
+        if (settings.enabled(ModModule.BASE)) {
+            MinecraftForge.EVENT_BUS.register(FastWorldgenEvents.class);
         }
         if (settings.enabled(ModModule.SERVER_UTILS)) {
             MinecraftForge.EVENT_BUS.register(EriPerfCommands.class);

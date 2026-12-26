@@ -1,4 +1,6 @@
 {
+  "eriperf.fastworldgen": "Génération rapide (EriPerf)",
+  "eriperf.fastworldgen.info": "Environ 10 % plus vite, terrain un peu différent. Ne se change plus après.",
   "eriperf.loading.title": "EriPerf : chargement des chunks",
   "eriperf.loading.button": "Chargement des chunks",
   "eriperf.loading.note": "Pour les mondes hébergés par cet ordinateur. Le monde est le même à toute vitesse.",

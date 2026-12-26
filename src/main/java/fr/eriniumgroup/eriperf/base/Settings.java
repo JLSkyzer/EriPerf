@@ -73,6 +73,7 @@ public final class Settings {
     private final boolean noTickEnsureChunkCorrectness;
     private final int maxViewDistance;
     private final boolean verifyChunkSerializer;
+    private final boolean fastNewWorlds;
 
     private Settings(ThreadCount threads, Set<String> offSwitches, Map<ModModule, String> disabled,
                      Set<ModModule> debug, boolean counters, int stallSeconds, int eventBuffer,
@@ -81,7 +82,7 @@ public final class Settings {
                      boolean asyncScheduling, long midTickChunkTasksInterval, AutoSaveMode autoSaveMode,
                      long autoSaveDelayMillis, int noTickMaxConcurrentChunkLoads, boolean noTickCompatibilityMode,
                      boolean noTickEnsureChunkCorrectness, int maxViewDistance,
-                     boolean verifyChunkSerializer, int chunksPerSecond) {
+                     boolean verifyChunkSerializer, int chunksPerSecond, boolean fastNewWorlds) {
         this.threads = threads;
         this.offSwitches = offSwitches;
         this.disabled = disabled;
@@ -106,6 +107,7 @@ public final class Settings {
         this.maxViewDistance = maxViewDistance;
         this.verifyChunkSerializer = verifyChunkSerializer;
         this.chunksPerSecond = chunksPerSecond;
+        this.fastNewWorlds = fastNewWorlds;
     }
 
     public static Settings get() {
@@ -272,6 +274,10 @@ public final class Settings {
                 "Chunks a second loaded around the players: 0 as fast as the machine can; a lower pace keeps more "
                         + "frames per second while terrain loads. The world is the same at any pace");
 
+        boolean fastNewWorlds = config.getBoolean("fastworldgen.newWorlds", false,
+                "Worlds created from now on get fast generation: about 10 % faster, a slightly different terrain. Also "
+                        + "the starting position of the button of the world creation screen. An existing world never changes");
+
         boolean verifySerializer = config.getBoolean("rewriteschunkserializer.verify", false,
                 "Also serialize each saved chunk as the game does, compare and log the differences; slower");
 
@@ -279,7 +285,7 @@ public final class Settings {
                 counters && !disabled.containsKey(ModModule.BASE), stall, buffer, enforceRandom, softLimit, hardLimit,
                 streamVersion, hideSync, oneAtATime, reduceLocks, asyncScheduling, midTickInterval, autoSave,
                 autoSaveDelay, noTickLoads, noTickCompatibility, noTickCorrectness, maxViewDistance, verifySerializer,
-                chunksPerSecond);
+                chunksPerSecond, fastNewWorlds);
     }
 
     /** C2ME's: the largest distance whose chunks, at 0.6 MiB each, still leave 1 GiB of the memory. */
@@ -414,6 +420,11 @@ public final class Settings {
 
     public int maxViewDistance() {
         return maxViewDistance;
+    }
+
+    /** Whether a world created now gets fast generation, unless its creation screen says otherwise. */
+    public boolean fastNewWorlds() {
+        return fastNewWorlds;
     }
 
     public boolean verifyChunkSerializer() {
