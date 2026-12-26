@@ -117,6 +117,7 @@ commentaire donne la valeur par défaut.
 | `optschunkio.chunkDataCacheSoftLimit`, `optschunkio.chunkDataCacheLimit` | `8192`, `32678` | Plafonds du cache de l'écrivain du jeu (utilisé quand `rewriteschunkio` est coupé) |
 | `optschunkio.keepUnchangedChunks` | `false` | `true` ne réécrit plus un chunk relu et non modifié : moins de calcul et d'écritures disque. À essayer avec vos mods (copie du monde d'abord) |
 | `optsworldgenvanilla.optimizeAquifer` | `true` | Calcul des nappes réécrit ; coupé tout seul avec `cavetweaks` |
+| `optsworldgenvanilla.shareSurfaceHeights` | `true` | La hauteur du sol d'une colonne est calculée une fois pour tous les chunks voisins qui la demandent ; à couper si les fonctions de densité d'un mod dépendent du chunk généré |
 | `optsworldgenvanilla.useEndBiomeCache` | `true` | Cache des biomes de l'End ; à couper si un datapack les fait dépendre de la hauteur |
 | `optsallocs.fastNbtMaps` | `true` | Étiquettes NBT sur des collections fastutil ; coupé tout seul avec `lithium`, `canary` ou `radium` |
 | `log.base`, `log.serverutils` | `false` | Journal détaillé d'un module |

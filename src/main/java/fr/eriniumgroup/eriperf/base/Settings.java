@@ -170,6 +170,11 @@ public final class Settings {
                 "Remember The End's biomes per column; turn off if a datapack makes them depend on the height")) {
             offSwitches.add("optsworldgenvanilla.theendbiomecache.");
         }
+        if (!config.getBoolean("optsworldgenvanilla.shareSurfaceHeights", true,
+                "Compute the ground height of a column once for all the chunks around it that ask for it; turn off "
+                        + "if a mod's density functions depend on the chunk being generated")) {
+            offSwitches.add("optsworldgenvanilla.surfaceheights.");
+        }
 
         if (!config.getBoolean("optsallocs.fastNbtMaps", true,
                 "NBT compounds and lists on fastutil collections; turned off by the Lithium ports, which do the same")) {

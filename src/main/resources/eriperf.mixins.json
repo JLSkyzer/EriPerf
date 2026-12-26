@@ -18,6 +18,8 @@
     "optsworldgenvanilla.FluidStatusAccessor",
     "optsworldgenvanilla.aquifer.MixinNoiseBasedAquifer",
     "optsworldgenvanilla.aquifer.MixinNoiseBasedChunkGenerator",
+    "optsworldgenvanilla.surfaceheights.MixinNoiseChunk",
+    "optsworldgenvanilla.surfaceheights.MixinRandomState",
     "optsworldgenvanilla.theendbiomecache.MixinTheEndBiomeSource",
     "optsallocs.MixinResourceLocation",
     "optsallocs.nbt.MixinCompoundTag",

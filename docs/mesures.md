@@ -814,6 +814,21 @@ Sauvegarde vérifiée à part, option allumée, sur un serveur de développement
 posés dans des chunks relus sont retrouvés, un temps d'habitation augmenté seul est relu, un chunk voisin intact
 n'est pas réécrit (214 chunks réécrits sur 2 151 stockés).
 
+## Hauteur du sol partagée entre chunks (26/12/2026)
+
+`optsworldgenvanilla.shareSurfaceHeights`, profils de génération (serveur dédié, JFR, mod actif, 8 Go, mini PC),
+passes mesurées, part des échantillons des fils de fond :
+
+| | Sans le partage | Avec |
+|---|---|---|
+| `preliminarySurfaceLevel` | 3,7 % | **0,6 %** |
+| `getAquiferStatus` (qui l'appelle) | 3,9 % | 0,7 % |
+| `computeSubstance` | 10,4 % | 7,7 % |
+
+Soit environ 3 % du calcul de génération. Aucun gain de débit n'est annoncé : il est sous les 10 % en dessous
+desquels une mesure de débit ne veut rien dire, et les passes du second profil ont été rejetées (charge extérieure
+de 11 à 20 %). Un seul profil de chaque côté. Monde conforme sur les trois dimensions.
+
 ## Pas encore mesuré
 
 Solo sur le Ryzen 7 5800X ; variation sur des zones choisies pour leurs structures ; `threads.count` au-delà de la
