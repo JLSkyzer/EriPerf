@@ -300,6 +300,11 @@ try {
                     'enable-status=false', 'spawn-protection=0', 'motd=mesure des chunks')
                 [IO.File]::WriteAllText((Join-Path $Dir 'server.properties'), (($properties -join "`n") + "`n"), $Utf8)
             }
+            if ($env:BENCH_DATAPACK) {
+                # Un pack de donnees pose avant la creation du monde : le serveur le charge tout seul.
+                New-Item -ItemType Directory -Force -Path (Join-Path $worldPath 'datapacks') | Out-Null
+                Copy-Item -LiteralPath $env:BENCH_DATAPACK -Destination (Join-Path $worldPath 'datapacks') -Recurse
+            }
 
             $settings = @{
                 BENCH_DIR = $Dir; BENCH_XMX = $Xmx; BENCH_MODE = $Mode; BENCH_TAG = $Tag; BENCH_ID = $id
