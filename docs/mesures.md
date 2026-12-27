@@ -868,4 +868,15 @@ même graine, **un seul lancement de chaque**, machine réservée à la mesure.
 - Structures dans les chunks communs : 177, 3, 10 et 6 départs, les mêmes avec et sans ; dans l'Overworld, un seul
   chunk a des pièces différentes (une épave échouée). Spawners et coffres à butin à moins de 1 % près.
 - Lignes d'erreur et d'avertissement du serveur : les mêmes ensembles d'erreurs, autant d'avertissements.
-- Aucun client essayé.
+- Aucun client essayé pendant ces mesures.
+
+### Le même pack côté client, en solo (27/12/2026)
+
+EriPerf 0.1.0, 313 fichiers dans `mods/`, dont Oculus, Embeddium, ModernFix, Starlight, SmoothChunk et DimThread.
+Monde normal créé, puis environ 5 minutes de jeu automatisé.
+
+- Aucun plantage, aucune erreur du mod au journal, aucune trace d'accès entre fils.
+- Un seul avertissement venu d'un fil du mod : `Tried to access a block entity before it was created`, une fois.
+  Cause non établie ; absent des essais serveur, avec comme sans le mod.
+- Zone de départ : 22,9 s avec, 23,6 s sans, un lancement de chaque : pas de gain mesurable.
+- Pas essayé : shaders allumés, vol au loin, autres dimensions, longue partie, rechargement d'un monde.
