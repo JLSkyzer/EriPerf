@@ -884,3 +884,5 @@ Monde normal créé, puis environ 5 minutes de jeu automatisé.
   intermittente : `ConcurrentModificationException` dans la génération des réservoirs d'Immersive Petroleum.
   Sur un serveur avec ce mod et Immersive Engineering, deux fils y entraient à la fois (3 mondes sur 3) ; depuis la
   0.1.1, un seul (3 sur 3).
+- Côté client avec la 0.1.1 : 20 mondes créés avec Immersive Petroleum présent, aucun refus du joueur (essai rapporté,
+  pas refait ici).
