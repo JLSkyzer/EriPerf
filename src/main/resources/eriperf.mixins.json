@@ -129,5 +129,6 @@
     "clientuncapvd.MixinOptions",
     "clientuncapvd.MixinSodiumGameOptionPages"
   ],
-  "injectors": {"defaultRequire": 1}
+  "injectors": {"defaultRequire": 1},
+  "overwrites": {"conformVisibility": true}
 }
