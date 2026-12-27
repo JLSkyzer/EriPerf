@@ -44,6 +44,7 @@
     "fixesworldgenthreadingissues.math.MixinTransformation",
     "fixesworldgenthreadingissues.random.MixinLevel",
     "fixesworldgenthreadingissues.threading.MixinDesertPyramidPiece",
+    "fixesworldgenthreadingissues.threading.MixinImmersivePetroleumReservoir",
     "fixesworldgenthreadingissues.threading.MixinJungleTemplePiece",
     "fixesworldgenthreadingissues.threading.MixinMansionGrid",
     "fixesworldgenthreadingissues.threading.MixinMineShaftRoom",

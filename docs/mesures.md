@@ -880,3 +880,7 @@ Monde normal créé, puis environ 5 minutes de jeu automatisé.
   Cause non établie ; absent des essais serveur, avec comme sans le mod.
 - Zone de départ : 22,9 s avec, 23,6 s sans, un lancement de chaque : pas de gain mesurable.
 - Pas essayé : shaders allumés, vol au loin, autres dimensions, longue partie, rechargement d'un monde.
+- Ensuite, avec le même pack, la création de monde a échoué (`Couldn't place player in world`), de façon
+  intermittente : `ConcurrentModificationException` dans la génération des réservoirs d'Immersive Petroleum.
+  Sur un serveur avec ce mod et Immersive Engineering, deux fils y entraient à la fois (3 mondes sur 3) ; depuis la
+  0.1.1, un seul (3 sur 3).

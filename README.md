@@ -43,7 +43,8 @@ structures sont ceux du jeu seul. Les blocs ne diffèrent guère plus que d'un l
 comparées), sauf avec `fixes-worldgen-vanilla-bugs` ; quand beaucoup de chunks se génèrent à la fois, l'ordre de
 décoration change et quelques zones dépassent un peu cet écart (roches, feuillage, champignons du Nether). Ce qui diffère de C2ME, et pourquoi : `docs/ecarts-c2me.md`. **Compatibilité** : un
 modpack de 82 mods côté serveur démarre et génère avec le mod sans erreur nouvelle ; un pack d'environ 300 mods a
-aussi démarré en solo, client compris, le temps de quelques minutes de jeu ; une longue partie n'est pas essayée. `Canary` et `Radium` (portages de Lithium) démarrent et génèrent avec le mod, qui
+aussi démarré en solo, client compris, le temps de quelques minutes de jeu ; une longue partie n'est pas essayée. Les réservoirs d'`Immersive Petroleum`, dont la génération n'est pas sûre entre fils, sont
+générés un chunk à la fois. `Canary` et `Radium` (portages de Lithium) démarrent et génèrent avec le mod, qui
 désactive le `player_chunk_tick` de Radium comme C2ME le fait pour Lithium. La génération parallèle envoie les évènements de génération depuis plusieurs fils à la
 fois : si un mod ne le supporte pas, `threadingworldgen.oneAtATime` remet la seule étape concernée en file.
 
