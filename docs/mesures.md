@@ -849,3 +849,23 @@ Mini PC (Ryzen 7 PRO 6850U), serveur dédié, 8 Go, génération de terrain neuf
 Soit + 11 à + 14 % ; 7,4 cœurs occupés dans les deux cas. Moyennes sur **toutes** les passes : la plupart ont été
 rejetées pour 6 à 7 % de charge extérieure, à lire comme un ordre de grandeur. Différences de terrain :
 `docs/generation-rapide.md`.
+
+## Un modpack de 300 mods, serveur dédié (27/12/2026)
+
+Mini PC (Ryzen 7 PRO 6850U), Forge 47.4.20, 8 Go, environ 310 jars dont plusieurs mods de génération et de structures
+(TerraBlender, ModernFix, Starlight compris). Trois mods purement client retirés des deux cas. Prégénération par Chunky,
+même graine, **un seul lancement de chaque**, machine réservée à la mesure.
+
+| Dimension | Chunks | Sans EriPerf | Avec EriPerf | Rapport |
+|---|---|---|---|---|
+| Overworld | 10 201 | 466 s (22 chunks/s) | 151 s (68 chunks/s) | × 3,1 |
+| Nether | 1 681 | 51 s | 10 s | × 5,1 |
+| End | 1 681 | 42 s | 8 s | × 5,3 |
+| Lune (dimension moddée) | 1 681 | 50 s | 22 s | × 2,3 |
+| Total | 15 244 | 609 s | 191 s | × 3,2 |
+
+- Les zones de moins d'une minute sont chronométrées à la seconde près : leur rapport est approximatif.
+- Structures dans les chunks communs : 177, 3, 10 et 6 départs, les mêmes avec et sans ; dans l'Overworld, un seul
+  chunk a des pièces différentes (une épave échouée). Spawners et coffres à butin à moins de 1 % près.
+- Lignes d'erreur et d'avertissement du serveur : les mêmes ensembles d'erreurs, autant d'avertissements.
+- Aucun client essayé.
