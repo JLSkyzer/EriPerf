@@ -158,6 +158,11 @@ public final class BenchMod {
             }
             return;
         }
+        if (mode.equals("tickets")) {
+            // Ce qui tick selon la façon dont un chunk est demandé : ni rectangles ni mesure.
+            TickWitness.start();
+            return;
+        }
         sampler.start();
         registerAsEriPerfsOwn(() -> MinecraftForge.EVENT_BUS.register(this));
         if (Boolean.getBoolean("bench.witness")) {
@@ -192,7 +197,7 @@ public final class BenchMod {
                 }
                 yield reload;
             }
-            case "view", "walk" -> List.of();
+            case "view", "walk", "tickets" -> List.of();
             default -> throw new IllegalStateException("bench.mode inconnu : " + mode);
         };
     }

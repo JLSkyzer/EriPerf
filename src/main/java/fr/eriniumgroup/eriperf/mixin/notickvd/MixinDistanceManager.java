@@ -4,7 +4,6 @@
  */
 package fr.eriniumgroup.eriperf.mixin.notickvd;
 
-import fr.eriniumgroup.eriperf.notickvd.NoOPTickingMap;
 import fr.eriniumgroup.eriperf.notickvd.NoTickChunkMap;
 import fr.eriniumgroup.eriperf.notickvd.NoTickDistanceManager;
 import fr.eriniumgroup.eriperf.notickvd.NoTickSystem;
@@ -14,10 +13,7 @@ import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.DistanceManager;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.Ticket;
-import net.minecraft.server.level.TickingTracker;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -27,17 +23,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Player tickets cover the simulation distance; the view distance goes to {@link NoTickSystem}, which loads the rest
- * without letting it tick.
+ * without letting it tick. What ticks is left to the game's own second set of distances: a chunk asked for with a
+ * plain ticket, as a mod may do, is loaded without ticking.
  */
 @Mixin(DistanceManager.class)
 public abstract class MixinDistanceManager implements NoTickDistanceManager {
     @Shadow
     private long ticketTickCounter;
-
-    @Shadow
-    @Final
-    @Mutable
-    private TickingTracker tickingTicketsTracker;
 
     @Shadow
     protected abstract void updatePlayerTickets(int viewDistance);
@@ -56,7 +48,6 @@ public abstract class MixinDistanceManager implements NoTickDistanceManager {
     @Inject(method = "<init>", at = @At("RETURN"))
     private void eriperf$start(CallbackInfo ci) {
         this.eriperf$noTick = new NoTickSystem((DistanceManager) (Object) this);
-        this.tickingTicketsTracker = new NoOPTickingMap(this.eriperf$noTick);
     }
 
     @Inject(method = "addPlayer", at = @At("TAIL"))
@@ -102,12 +93,11 @@ public abstract class MixinDistanceManager implements NoTickDistanceManager {
         this.eriperf$noTick.onTicketRemoved(pos, ticket);
     }
 
-    /** The game's player tickets now cover the simulation distance. */
-    @Inject(method = "updateSimulationDistance", at = @At("HEAD"), cancellable = true)
+    /** The game's player tickets now cover the simulation distance; the game still notes it for what ticks. */
+    @Inject(method = "updateSimulationDistance", at = @At("HEAD"))
     private void eriperf$simulationDistance(int distance, CallbackInfo ci) {
         this.eriperf$simulation = distance;
         eriperf$coverTheSimulationDistance();
-        ci.cancel();
     }
 
     @Inject(method = "updatePlayerTickets", at = @At("HEAD"), cancellable = true)

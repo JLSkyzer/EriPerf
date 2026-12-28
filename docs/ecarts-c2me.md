@@ -382,10 +382,11 @@ jugée nécessaire. `notickvd.ensureChunkCorrectness=true` renvoie le chunk quan
 - **Curseur du client** : changé avant la lecture des options. C2ME le change après : d'après l'ordre du code, une
   distance au-delà de 32 ne serait pas gardée d'un lancement à l'autre.
 - **Simulation plus grande que la vue** : les tickets des joueurs s'arrêtent à la plus petite des deux, comme avec le
-  jeu seul. C2ME les pose jusqu'à la distance de simulation : baisser la vue n'allège alors plus le serveur. Reste une
-  différence avec le jeu seul au-delà de la vue + 1 : un mod qui demande si une position est dans la portée de tick
-  (`shouldTickBlocksAt`) reçoit non, là où le jeu répond oui. D'après le code du jeu, le chunk n'y est de toute façon
-  que chargé : ni tick aléatoire, ni tick programmé, ni bloc-entité.
+  jeu seul. C2ME les pose jusqu'à la distance de simulation : baisser la vue n'allège alors plus le serveur.
+- **Ce qui ticke** : le second suivi de distances du jeu (`TickingTracker`) est gardé. C2ME le remplace par un suivi
+  vide et se fie au niveau du chunk : un chunk demandé par un ticket simple (`addTicket`, comme le font des mods pour
+  charger sans faire ticker) se met alors à ticker, entités comprises à partir du niveau 31. Ici, comme dans le jeu
+  seul, seuls les tickets des joueurs, les tickets de région et les chunks forcés font ticker.
 - **Fil de calcul** : il reçoit les actions du serveur par lots d'un tick. Un joueur qui change de chunk ne peut pas
   être vu parti sans être arrivé, ce qui ferait lâcher tous ses chunks lointains.
 - **Ticks forcés (propre à Forge)** : un ticket de ce genre sur un chunk seulement chargé n'y fait rien apparaître,
