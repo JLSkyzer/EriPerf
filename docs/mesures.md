@@ -886,3 +886,24 @@ Monde normal créé, puis environ 5 minutes de jeu automatisé.
   0.1.1, un seul (3 sur 3).
 - Côté client avec la 0.1.1 : 20 mondes créés avec Immersive Petroleum présent, aucun refus du joueur (essai rapporté,
   pas refait ici).
+
+## Nombre de fils et vol très rapide (29/12/2026)
+
+Mini PC (Ryzen 7 PRO 6850U, 8 cœurs), serveur dédié de développement avec 7,2 Go de tas et son client sur la même
+machine, terrain neuf (graine 2812202609), véhicule d'un autre mod à 350 blocs par seconde, distance de vue 10.
+EriPerf 0.1.4, réglages par défaut sauf `threads.count`. Enregistrement JFR ; une à deux passes par réglage.
+
+| Fils de calcul | Colonnes finies par seconde | Temps processeur des fils par colonne | Tick p99 | Charge de la machine |
+|---|---|---|---|---|
+| 6 (défaut ici) | 41,2 et 39,6 | 130 et 134 ms | 27 et 35 ms | 75 % |
+| 8 | 43,5 et 40,5 | 153 et 169 ms | 33 et 39 ms | 85 % |
+| 12 | 38,6 et 37,3 | 208 et 224 ms | 52 et 63 ms | 92 à 95 % |
+
+- À 6 fils, ils sont occupés à plus de 90 % pendant le vol ; le fil du serveur (0,5 cœur), la lumière (0,2) et
+  l'ordonnanceur (0,05) ne le sont pas.
+- Au-delà de 6, chaque fil avance moins vite : 8 reste dans le bruit, 12 fait moins bien et allonge les ticks.
+- Temps des fils, première passe à 6 fils : relief (`noise`) 46 %, surface 14 %, calcul de bruit dont l'étape n'est
+  pas dans la pile 10 %, décors 5,5 %, carvers 2 %, le reste 22 %.
+- La compilation JIT prenait encore 2 à 3 cœurs pendant le vol (serveur démarré depuis une minute environ) : un
+  serveur chaud n'a pas été mesuré, ni une machine sans le client.
+
