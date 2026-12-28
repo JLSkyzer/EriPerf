@@ -168,7 +168,8 @@ class SettingsTest {
         assertEquals(20_000, settings.autoSaveDelayMillis());
         assertEquals(100_000, settings.midTickChunkTasksInterval());
         assertEquals(5_000_000, settings.midTickChunkTasksBudget());
-        assertTrue(settings.mixinEnabled(SCHEDULING + "midtick.MixinLevel"));
+        // Not C2ME's: measured in flight, the ticks are longer with these tasks than without.
+        assertFalse(settings.mixinEnabled(SCHEDULING + "midtick.MixinLevel"));
         assertTrue(settings.mixinEnabled(SCHEDULING + "autosave.disable.MixinChunkMap"));
         assertTrue(settings.mixinEnabled(SCHEDULING + "autosave.enhanced.MixinChunkMap"));
         assertTrue(settings.mixinEnabled(ASYNC_REQUEST));
@@ -201,20 +202,26 @@ class SettingsTest {
         assertFalse(vanilla.mixinEnabled(SCHEDULING + "autosave.enhanced.MixinChunkMap"));
         assertTrue(periodic.mixinEnabled(SCHEDULING + "autosave.disable.MixinChunkMap"));
         assertFalse(periodic.mixinEnabled(SCHEDULING + "autosave.enhanced.MixinChunkMap"));
-        assertTrue(periodic.mixinEnabled(SCHEDULING + "midtick.MixinLevel"));
+        assertTrue(periodic.mixinEnabled(SCHEDULING + "unload.MixinChunkMap"));
     }
 
     @Test
-    void midTickChunkTasksAndTheAsyncRequestCanEachBeTurnedOff() throws IOException {
-        Settings byFile = read("version = 1\n[optsscheduling]\nmidTickChunkTasks = false\n"
-                + "[optschunkaccess]\nasyncChunkRequest = false\n", Map.of());
+    void midTickChunkTasksCanBeTurnedOnAndAModCanStillTurnThemOff() throws IOException {
+        String on = "version = 1\n[optsscheduling]\nmidTickChunkTasks = true\n";
+        Settings byFile = read(on, Map.of());
         Files.delete(dir.resolve("eriperf.toml"));
-        Settings byMod = read("version = 1\n", Map.of("optsscheduling.midTickChunkTasks", "dimthread"));
+        Settings byMod = read(on, Map.of("optsscheduling.midTickChunkTasks", "dimthread"));
 
-        assertFalse(byFile.mixinEnabled(SCHEDULING + "midtick.MixinLevel"));
-        assertFalse(byFile.mixinEnabled(ASYNC_REQUEST));
-        assertTrue(byFile.mixinEnabled(SCHEDULING + "autosave.enhanced.MixinChunkMap"));
+        assertTrue(byFile.mixinEnabled(SCHEDULING + "midtick.MixinLevel"));
         assertFalse(byMod.mixinEnabled(SCHEDULING + "midtick.MixinLevel"));
+    }
+
+    @Test
+    void theAsyncChunkRequestCanBeTurnedOff() throws IOException {
+        Settings settings = read("version = 1\n[optschunkaccess]\nasyncChunkRequest = false\n", Map.of());
+
+        assertFalse(settings.mixinEnabled(ASYNC_REQUEST));
+        assertTrue(settings.mixinEnabled(SCHEDULING + "autosave.enhanced.MixinChunkMap"));
     }
 
     @Test

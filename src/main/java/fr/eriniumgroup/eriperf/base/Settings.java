@@ -239,9 +239,10 @@ public final class Settings {
             offSwitches.add("optsscheduling.unload.allatonce.");
         }
 
-        if (!config.getBoolean("optsscheduling.midTickChunkTasks", true,
-                "Run a waiting chunk task now and then while the server ticks entities, blocks and chunks: chunks arrive "
-                        + "sooner on a busy server, at the price of longer ticks while they do")) {
+        if (!config.getBoolean("optsscheduling.midTickChunkTasks", false,
+                "Run a waiting chunk task now and then while the server ticks entities, blocks and chunks, as C2ME does: "
+                        + "meant to bring chunks sooner on a busy server, at the price of longer ticks. Off because no "
+                        + "measure showed that gain, and the slowest ticks were longer with it")) {
             offSwitches.add("optsscheduling.midtick.");
         }
         long midTickInterval = config.getLong("optsscheduling.midTickChunkTasksInterval", 100_000, 1, Long.MAX_VALUE,

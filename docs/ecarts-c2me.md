@@ -344,8 +344,13 @@ le module tel quel : ce qui exécute du code de mods reste sur le fil du serveur
 
 ### Changements de comportement connus
 
-- Des tâches de chunk s'exécutent au milieu des ticks d'entités, de blocs et de chunks : les chunks arrivent plus tôt, et
-  un tick peut durer plus longtemps pendant qu'ils arrivent. `optsscheduling.midTickChunkTasks=false` l'éteint.
+- **Tâches de chunk pendant les ticks : coupées par défaut**, à l'inverse de C2ME. Mesuré en vol sur un monde
+  pré-généré, serveur dédié avec un autre mod installé (5 passes par réglage, entrelacées, médianes) : sans elles, tick
+  médian 21,5 ms et 99e centile 46 ms ; avec elles plafonnées à 5 ms, 27,4 et 60 ms. En terrain neuf, les compteurs de
+  terrain sont à égalité et le tick est un peu plus court sans elles (99e centile 31 ms contre 37).
+  `optsscheduling.midTickChunkTasks = true` les remet : des tâches de chunk s'exécutent alors au milieu des ticks
+  d'entités, de blocs et de chunks, et un tick peut durer plus longtemps pendant que des chunks arrivent. Ce que les
+  couper peut coûter, non mesuré : sur un serveur dont les ticks sont pleins, des chunks qui arrivent plus tard.
 - **Déchargement : étalé comme dans le jeu**, à l'inverse de C2ME qui décharge tout dans le tick. Mesuré au rechargement
   sur serveur dédié : les ticks les plus lents passaient de 54 à 78 ms avec le déchargement de C2ME, au même débit.
   `optsscheduling.unloadAllAtOnce = true` le remet ; la sauvegarde du mode `VANILLA` (20 chunks par tick au plus) ne
