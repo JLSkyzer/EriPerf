@@ -167,6 +167,7 @@ class SettingsTest {
         assertEquals(Settings.AutoSaveMode.ENHANCED, settings.autoSaveMode());
         assertEquals(20_000, settings.autoSaveDelayMillis());
         assertEquals(100_000, settings.midTickChunkTasksInterval());
+        assertEquals(5_000_000, settings.midTickChunkTasksBudget());
         assertTrue(settings.mixinEnabled(SCHEDULING + "midtick.MixinLevel"));
         assertTrue(settings.mixinEnabled(SCHEDULING + "autosave.disable.MixinChunkMap"));
         assertTrue(settings.mixinEnabled(SCHEDULING + "autosave.enhanced.MixinChunkMap"));

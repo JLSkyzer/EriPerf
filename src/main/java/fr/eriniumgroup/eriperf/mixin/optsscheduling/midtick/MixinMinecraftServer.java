@@ -5,6 +5,7 @@
 package fr.eriniumgroup.eriperf.mixin.optsscheduling.midtick;
 
 import fr.eriniumgroup.eriperf.base.Settings;
+import fr.eriniumgroup.eriperf.opts.scheduling.MidTickBudget;
 import fr.eriniumgroup.eriperf.opts.scheduling.ServerMidTickTask;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -25,16 +26,22 @@ public abstract class MixinMinecraftServer implements ServerMidTickTask {
     @Unique
     private long eriperf$lastMidTickTask = System.nanoTime();
 
+    @Unique
+    private final MidTickBudget eriperf$midTickBudget = new MidTickBudget(Settings.get().midTickChunkTasksBudget());
+
     @Override
     public void eriperf$runChunkTaskMidTick(ServerLevel level) {
         if (Thread.currentThread() != this.serverThread) {
             return;
         }
-        if (System.nanoTime() - this.eriperf$lastMidTickTask < this.eriperf$midTickInterval) {
+        long start = System.nanoTime();
+        if (start - this.eriperf$lastMidTickTask < this.eriperf$midTickInterval
+                || !this.eriperf$midTickBudget.allows(((MinecraftServer) (Object) this).getTickCount())) {
             return;
         }
         level.getChunkSource().pollTask();
         // Counted from the end of the task: from its start, a long one would let the next run at once.
         this.eriperf$lastMidTickTask = System.nanoTime();
+        this.eriperf$midTickBudget.spent(this.eriperf$lastMidTickTask - start);
     }
 }

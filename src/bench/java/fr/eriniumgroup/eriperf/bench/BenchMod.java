@@ -163,6 +163,11 @@ public final class BenchMod {
             TickWitness.start();
             return;
         }
+        if (mode.equals("midtick")) {
+            // Le temps des tâches de chunk pendant les ticks : ni rectangles ni mesure.
+            MidTickWitness.start();
+            return;
+        }
         sampler.start();
         registerAsEriPerfsOwn(() -> MinecraftForge.EVENT_BUS.register(this));
         if (Boolean.getBoolean("bench.witness")) {
@@ -197,7 +202,7 @@ public final class BenchMod {
                 }
                 yield reload;
             }
-            case "view", "walk", "tickets" -> List.of();
+            case "view", "walk", "tickets", "midtick" -> List.of();
             default -> throw new IllegalStateException("bench.mode inconnu : " + mode);
         };
     }

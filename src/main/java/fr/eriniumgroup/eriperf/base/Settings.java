@@ -65,6 +65,7 @@ public final class Settings {
     private final boolean reduceLockRadius;
     private final boolean asyncScheduling;
     private final long midTickChunkTasksInterval;
+    private final long midTickChunkTasksBudget;
     private final AutoSaveMode autoSaveMode;
     private final long autoSaveDelayMillis;
     private final int noTickMaxConcurrentChunkLoads;
@@ -79,7 +80,8 @@ public final class Settings {
                      Set<ModModule> debug, boolean counters, int stallSeconds, int eventBuffer,
                      boolean enforceSafeWorldRandomAccess, long chunkDataCacheSoftLimit, long chunkDataCacheLimit,
                      int chunkStreamVersion, boolean hideSyncDiskWrites, Set<WorldgenStep> oneAtATime, boolean reduceLockRadius,
-                     boolean asyncScheduling, long midTickChunkTasksInterval, AutoSaveMode autoSaveMode,
+                     boolean asyncScheduling, long midTickChunkTasksInterval, long midTickChunkTasksBudget,
+                     AutoSaveMode autoSaveMode,
                      long autoSaveDelayMillis, int noTickMaxConcurrentChunkLoads, boolean noTickCompatibilityMode,
                      boolean noTickEnsureChunkCorrectness, int maxViewDistance,
                      boolean verifyChunkSerializer, int chunksPerSecond, boolean fastNewWorlds) {
@@ -99,6 +101,7 @@ public final class Settings {
         this.reduceLockRadius = reduceLockRadius;
         this.asyncScheduling = asyncScheduling;
         this.midTickChunkTasksInterval = midTickChunkTasksInterval;
+        this.midTickChunkTasksBudget = midTickChunkTasksBudget;
         this.autoSaveMode = autoSaveMode;
         this.autoSaveDelayMillis = autoSaveDelayMillis;
         this.noTickMaxConcurrentChunkLoads = noTickMaxConcurrentChunkLoads;
@@ -243,6 +246,8 @@ public final class Settings {
         }
         long midTickInterval = config.getLong("optsscheduling.midTickChunkTasksInterval", 100_000, 1, Long.MAX_VALUE,
                 "Nanoseconds at least between two of those tasks");
+        long midTickBudget = config.getLong("optsscheduling.midTickChunkTasksBudget", 5_000_000, 0, Long.MAX_VALUE,
+                "Nanoseconds one tick may spend on those tasks: none starts beyond them, the one started is finished");
         AutoSaveMode autoSave = config.getEnum("optsscheduling.autoSaveMode", AutoSaveMode.ENHANCED,
                 "ENHANCED saves changed chunks while the server has time to spare, VANILLA as the game does on every "
                         + "tick, PERIODIC only with the full save every few minutes");
@@ -283,7 +288,7 @@ public final class Settings {
 
         return new Settings(threads, offSwitches, disabled, debug,
                 counters && !disabled.containsKey(ModModule.BASE), stall, buffer, enforceRandom, softLimit, hardLimit,
-                streamVersion, hideSync, oneAtATime, reduceLocks, asyncScheduling, midTickInterval, autoSave,
+                streamVersion, hideSync, oneAtATime, reduceLocks, asyncScheduling, midTickInterval, midTickBudget, autoSave,
                 autoSaveDelay, noTickLoads, noTickCompatibility, noTickCorrectness, maxViewDistance, verifySerializer,
                 chunksPerSecond, fastNewWorlds);
     }
@@ -388,6 +393,10 @@ public final class Settings {
 
     public long midTickChunkTasksInterval() {
         return midTickChunkTasksInterval;
+    }
+
+    public long midTickChunkTasksBudget() {
+        return midTickChunkTasksBudget;
     }
 
     public AutoSaveMode autoSaveMode() {

@@ -107,6 +107,7 @@ commentaire donne la valeur par défaut.
 | `optsscheduling.autoSaveMode` | `ENHANCED` | Sauvegarde au fil de l'eau : `ENHANCED` seulement quand le serveur a du temps, `VANILLA` celle du jeu (qui ne s'arrête plus quand le tick est en retard), `PERIODIC` seulement la sauvegarde complète périodique |
 | `optsscheduling.autoSaveDelayMillis` | `20000` | En `ENHANCED`, durée sans changement avant d'écrire un chunk, 10000 au moins ; un chunk qui change sans cesse est écrit après trois fois cette durée |
 | `optsscheduling.midTickChunkTasks`, `optsscheduling.midTickChunkTasksInterval` | `true`, `100000` | Tâches de chunk pendant les ticks, et intervalle minimal en nanosecondes ; coupé tout seul avec `dimthread` |
+| `optsscheduling.midTickChunkTasksBudget` | `5000000` | Nanosecondes qu'un tick peut passer sur ces tâches ; aucune ne démarre au-delà, celle qui a démarré finit |
 | `optschunkaccess.enabled` | `true` | Accès aux chunks depuis d'autres fils |
 | `optschunkaccess.asyncChunkRequest` | `true` | Un chunk demandé depuis un autre fil ne fait plus attendre le fil du serveur |
 | `notickvd.enabled` | `true` | Entre la distance de simulation et la distance de vue, les chunks sont chargés sans ticker ; la vue peut dépasser 32 |

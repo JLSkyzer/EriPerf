@@ -326,7 +326,10 @@ le module tel quel : ce qui exécute du code de mods reste sur le fil du serveur
   les lectures). `/save-off` arrête aussi cette sauvegarde, ce que C2ME ne fait pas. Un chunk qui change sans cesse
   est écrit 60 s après son premier changement (trois fois `autoSaveDelayMillis`) : C2ME ne l'écrit qu'à la sauvegarde
   complète. Le délai ne descend pas sous 10 s, l'intervalle que le jeu impose entre deux écritures d'un chunk.
-- **Tâches pendant les ticks** : C2ME et le mod comptent l'intervalle depuis la fin de la tâche.
+- **Tâches pendant les ticks** : C2ME et le mod comptent l'intervalle depuis la fin de la tâche. Le mod plafonne en plus
+  le temps qu'un tick y passe (`optsscheduling.midTickChunkTasksBudget`, 5 ms) : C2ME n'a pas de total, et un tick où
+  les occasions sont nombreuses peut alors enchaîner les tâches tant qu'il en attend. Mesuré en vol sur serveur
+  intégré : jusqu'à 1 757 tâches dans un tick, 75 ms sur 93.
 - **Entités lues** : construites parmi les tâches de chunk comme dans C2ME, mais le `flush` du stockage des entités
   exécute celles qui attendent encore, comme le jeu le fait avec sa propre file. La boucle de sauvegarde de C2ME
   (`ITryFlushable`) n'est donc pas portée : `saveAll` du jeu se termine seul.
