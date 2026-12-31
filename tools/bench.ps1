@@ -5,10 +5,10 @@ Mesure le débit de génération et de rechargement de chunks, sur un serveur d�
 
 .DESCRIPTION
 Un seul lancement de Minecraft à la fois : le script passe par un fichier de verrou et une file d'attente
-(variable BENCH_LOCK_FILE, sinon .claude/lancement-minecraft.txt du dossier personnel ; la file porte le
-suffixe -attente). Il refuse si le verrou n'est pas vide, si quelqu'un d'autre est en tête de file ou si un
-autre Minecraft tourne. Les résultats vont dans bench-results.jsonl du dossier de lancement, une ligne JSON
-par passe.
+(variable BENCH_LOCK_FILE, obligatoire ; la file porte le suffixe -attente). Si un lanceur tient déjà le verrou
+de la machine, donner ici un autre fichier, sinon le script se bloquerait lui-même. Il refuse si le verrou n'est pas vide,
+si quelqu'un d'autre est en tête de file ou si un autre Minecraft tourne. Les résultats vont dans
+bench-results.jsonl du dossier de lancement, une ligne JSON par passe.
 
 -Side solo lance le client de développement, sans aucune action humaine : il crée le monde (graine, difficulté
 facile, vue 12, simulation 10), fait la même mesure sur le serveur intégré, note les images par seconde
@@ -226,7 +226,11 @@ if (-not $Dir) { $Dir = if ($solo) { $env:BENCH_CLIENT_DIR } else { $env:BENCH_D
 if (-not $Dir) { $Dir = Join-Path $root $(if ($solo) { 'run/bench-client' } else { 'run/bench' }) }
 $Dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Dir)
 $lockPath = $env:BENCH_LOCK_FILE
-if (-not $lockPath) { $lockPath = Join-Path $HOME '.claude/lancement-minecraft.txt' }
+if (-not $lockPath) {
+    # Pas de valeur par défaut : un verrou que les autres ne lisent pas laisserait partir deux jeux à la fois.
+    Write-Host "BENCH_LOCK_FILE n'est pas définie : y mettre le chemin du fichier de verrou des lancements."
+    exit 2
+}
 $lockPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($lockPath)
 
 # Préalables, vérifiés avant de toucher au verrou.
@@ -265,8 +269,8 @@ $id = 'eriperf-bench-{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), $PID
 $start = Get-Date
 $end = $start.AddMinutes($EstimatedMinutes)
 $task = if ($solo) { 'runBenchClient' } else { 'runBenchServer' }
-$line = '{0} - mesure de chunks {1} ({2}, -Xmx{3}) - debut {4} - fin estimee {5} - sensible a la charge : oui - {6}' -f `
-    $Owner, $Mode, $(if ($solo) { 'client solo' } else { 'serveur dedie' }), $Xmx, $start.ToString('HH:mm'), $end.ToString('HH:mm'), $id
+$line = '{0} - mesure de chunks {1} ({2}, -Xmx{3}) - debut {4} - fin estimee {5} - sensible a la charge : oui - {6} - pid {7}' -f `
+    $Owner, $Mode, $(if ($solo) { 'client solo' } else { 'serveur dedie' }), $Xmx, $start.ToString('HH:mm'), $end.ToString('HH:mm'), $id, $PID
 
 $code = 1
 $refusal = $null
