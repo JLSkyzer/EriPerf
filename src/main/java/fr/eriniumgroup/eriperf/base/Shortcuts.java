@@ -11,6 +11,7 @@ public final class Shortcuts {
     public static final ShortcutCheck FLUIDS = new ShortcutCheck("fluids", LOGGER::info);
     public static final ShortcutCheck SUPPORTING_BLOCK = new ShortcutCheck("supporting block", LOGGER::info);
     public static final ShortcutCheck RANDOM_TICKS = new ShortcutCheck("random ticks", LOGGER::info);
+    public static final ShortcutCheck AMBIENT_PARTICLES = new ShortcutCheck("ambient particles", LOGGER::info);
 
     private Shortcuts() {
     }

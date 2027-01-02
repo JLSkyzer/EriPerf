@@ -175,6 +175,18 @@ class SettingsTest {
     }
 
     @Test
+    void ambientParticlesHaveTheirOwnSwitch() throws IOException {
+        String rendering = "fr.eriniumgroup.eriperf.mixin.clientrendering.";
+        Settings byDefault = read(null, Map.of());
+        Files.delete(dir.resolve("eriperf.toml"));
+        Settings noAmbient = read("version = 1\n[clientrendering]\nambientParticles = false\n", Map.of());
+
+        assertTrue(byDefault.mixinEnabled(rendering + "ambient.MixinClientLevel"));
+        assertFalse(noAmbient.mixinEnabled(rendering + "ambient.MixinClientLevel"));
+        assertTrue(noAmbient.mixinEnabled(rendering + "MixinHumanoidArmorLayer"));
+    }
+
+    @Test
     void theShortcutsAreComparedWithTheGameOnlyOnRequest() throws IOException {
         Settings byDefault = read(null, Map.of());
         Files.delete(dir.resolve("eriperf.toml"));

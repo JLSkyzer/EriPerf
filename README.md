@@ -38,7 +38,8 @@ tick ou à chaque image sans en avoir besoin :
 - `opts-entities` : une entité loin de tout fluide ne cherche plus lesquels la poussent, et le bloc sous ses pieds est
   trouvé sans lire tous ses voisins ;
 - `opts-ticking` : les tirages au hasard (pousse, herbe, neige) ne lisent plus les blocs qui n'en font rien ;
-- `client-rendering` : le nom de la texture d'une armure n'est plus fabriqué par un formatage de texte à chaque image.
+- `client-rendering` : le nom de la texture d'une armure n'est plus fabriqué par un formatage de texte à chaque image, et
+  le biome des blocs autour du joueur n'est plus cherché là où aucun biome n'a de particules d'ambiance.
 
 Mesuré sur un mini PC, avec une douzaine de mods d'optimisation déjà présents : 17 % de mémoire allouée en moins par le
 fil du serveur, et des ticks plus courts d'environ 3 % en moyenne, un écart proche de celui entre deux passages
@@ -142,6 +143,7 @@ commentaire donne la valeur par défaut.
 | `optsentities.enabled`, `optsticking.enabled`, `clientrendering.enabled` | `true` | Un module propre à EriPerf |
 | `optsentities.fluids` | `true` | Une entité loin de tout fluide n'en cherche plus ; coupé tout seul avec `valkyrienskies` |
 | `optsentities.supportingBlock` | `true` | Recherche plus courte du bloc sous une entité ; coupé tout seul avec `valkyrienskies` |
+| `clientrendering.ambientParticles` | `true` | Client : biome des blocs autour du joueur cherché seulement près des biomes à particules d'ambiance (cendres et spores du Nether) |
 | `debug.verifyShortcuts` | `false` | Refait aussi le calcul du jeu à chaque raccourci des modules propres, compare et écrit les différences au journal ; plus lent |
 | `fastworldgen.newWorlds` | `false` | Les mondes créés ensuite ont la génération rapide (`docs/generation-rapide.md`) ; un monde existant ne change jamais. Coupé avec `base.enabled` |
 | `log.base`, `log.serverutils` | `false` | Journal détaillé d'un module |

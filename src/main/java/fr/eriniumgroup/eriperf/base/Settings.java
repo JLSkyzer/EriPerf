@@ -279,9 +279,13 @@ public final class Settings {
                 "Read only the blocks an entity touches to find the one it stands on, not those around them")) {
             offSwitches.add("optsentities.support.");
         }
+        if (!config.getBoolean("clientrendering.ambientParticles", true,
+                "Client: look for the biome of the blocks around the player only near biomes that have ambient particles")) {
+            offSwitches.add("clientrendering.ambient.");
+        }
         boolean verifyShortcuts = config.getBoolean("debug.verifyShortcuts", false,
-                "Run the shortcuts of opts-entities and opts-ticking and the game's own way, compare and log the "
-                        + "differences; slower");
+                "Run the shortcuts of opts-entities, opts-ticking and client-rendering and the game's own way, compare and "
+                        + "log the differences; slower");
 
         int noTickLoads = (int) config.getLong("notickvd.maxConcurrentChunkLoads", threads.threads() + 1, 1,
                 Integer.MAX_VALUE, "Chunks beyond the simulation distance loaded at once: lower for the nearest ones "

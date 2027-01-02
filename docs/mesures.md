@@ -956,3 +956,26 @@ de contenu. **Aucune différence.**
 
 Le journal écrit le compte à 10 000 puis à chaque million. Le nom de la texture des armures n'est pas comparé en jeu :
 seuls ses tests unitaires le couvrent.
+
+## Particules d'ambiance, et un essai écarté (02/01/2027)
+
+Même machine, même scène et même ordre de passage que la section précédente. Avant et après sont le même jar, les deux
+réglages essayés coupés ou actifs.
+
+| Part du fil d'affichage | Avant | Après |
+|---|---|---|
+| Recherche du biome pour les particules d'ambiance | 2,6 et 2,8 % | 0,8 et 1,0 % |
+| Tri des entités visibles (essai écarté) | 14,3 et 14,5 % | 14,5 et 15,0 % |
+
+La moyenne d'images par seconde ne change pas de façon mesurable : 440,9 et 448,8 avant, 442,6 et 445,8 après.
+
+**Écarté : tester la boîte d'une entité contre le champ de vision avant de lire le reste de l'entité.** Aucune différence
+avec le jeu sur 76 millions d'entités écartées, mais aucun gain. Le temps n'est pas dans le calcul : il est dans l'attente
+de la mémoire à la première lecture de chaque entité, et cette lecture a seulement changé de place. Gagner là demanderait
+d'écarter des groupes entiers d'entités sans les lire une par une.
+
+Vérification des particules d'ambiance (`debug.verifyShortcuts`) :
+
+| Comparaisons, au moins | Scène, avec trois biomes du Nether posés | 310 mods |
+|---|---|---|
+| Biomes évités | 8 millions, 0 différence | 9 millions, 0 différence |

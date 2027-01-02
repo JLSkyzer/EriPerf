@@ -133,7 +133,8 @@
     "base.fastworldgen.MixinWorldTab",
     "clientuncapvd.MixinOptions",
     "clientuncapvd.MixinSodiumGameOptionPages",
-    "clientrendering.MixinHumanoidArmorLayer"
+    "clientrendering.MixinHumanoidArmorLayer",
+    "clientrendering.ambient.MixinClientLevel"
   ],
   "injectors": {"defaultRequire": 1},
   "overwrites": {"conformVisibility": true}
