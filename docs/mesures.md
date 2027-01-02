@@ -907,3 +907,52 @@ EriPerf 0.1.4, réglages par défaut sauf `threads.count`. Enregistrement JFR ; 
 - La compilation JIT prenait encore 2 à 3 cœurs pendant le vol (serveur démarré depuis une minute environ) : un
   serveur chaud n'a pas été mesuré, ni une machine sans le client.
 
+## Modules propres : fluides, bloc porteur, tirages au hasard, nom des armures (02/01/2027)
+
+Mini PC (Ryzen 7 PRO 6850U), Forge 47.4.20, serveur dédié et client sur la même machine, EriPerf 0.1.4 publiée contre la
+même avec ces modules, 14 autres mods d'optimisation des deux côtés (Embeddium, Canary, ServerCore, ModernFix, Starlight, AI
+Improvements...). Scène fixe : machines de redstone, élevage, monstres, village, champs, vols. Quatre passages de
+14 minutes dans l'ordre avant, après, après, avant ; 281 s mesurées à chaque fois, enregistrement JFR.
+
+| Part du fil du serveur | Avant | Après |
+|---|---|---|
+| Recherche des fluides autour des entités | 5,5 et 5,0 % | 2,7 et 2,8 % |
+| Bloc porteur | 3,1 et 2,8 % | 2,1 et 1,8 % |
+| Tirages au hasard des chunks | 6,1 et 5,6 % | 4,3 et 5,2 % |
+| Mémoire allouée pendant la mesure | 26,2 et 26,5 Go | 22,0 et 21,7 Go |
+
+| Part du fil d'affichage | Avant | Après |
+|---|---|---|
+| Nom de la texture des armures | 1,9 et 1,5 % | 0,3 et 0,5 % |
+| Sa part de la mémoire allouée | 7,4 et 6,6 % | 0,5 et 0,5 % |
+
+| Tick moyen (ms) | Avant | Après | Écart |
+|---|---|---|---|
+| Vol, terrain connu | 28,0 et 29,3 | 26,3 et 26,4 | -8 % |
+| Vol, terrain neuf | 30,2 et 30,1 | 27,5 et 28,3 | -7 % |
+| Champs | 22,9 et 23,6 | 21,6 et 22,7 | -5 % |
+| Village | 19,8 et 22,2 | 20,3 et 19,8 | -4 % |
+| Décor | 15,2 et 16,3 | 15,2 et 15,1 | -4 % |
+| Élevage | 17,2 et 19,3 | 18,0 et 17,8 | -2 % |
+| Interfaces | 19,9 et 22,4 | 21,0 et 21,3 | 0 % |
+| Machines | 30,9 et 34,1 | 33,0 et 32,3 | 0 % |
+| Combat | 20,9 et 24,8 | 22,4 et 23,9 | +1 % |
+| Moyenne des neuf scènes | 22,8 et 24,7 | 22,8 et 23,1 | -3 % |
+
+- Deux passages identiques diffèrent de 8 % en moyenne avant, de 1 % après : seuls les deux vols sortent nettement de
+  cet écart. Le reste est à lire comme « pas plus lent ».
+- La moyenne d'images par seconde ne change pas de façon mesurable.
+- La mémoire compte les relevés JFR du fil du serveur, sans le premier, qui porte tout le passé du fil.
+
+Vérification (`debug.verifyShortcuts`, le calcul du jeu refait à côté de chaque raccourci) : deux essais, l'un dans la
+scène ci-dessus avec de l'eau, de la lave et des barrières posées et retirées sans cesse, l'autre avec environ 310 mods
+de contenu. **Aucune différence.**
+
+| Comparaisons, au moins | Scène, serveur | Scène, client | 310 mods, serveur | 310 mods, client |
+|---|---|---|---|---|
+| Fluides | 21 millions | 10 000 | 2 millions | 10 000 |
+| Bloc porteur | 5 millions | 10 000 | 10 000 | 10 000 |
+| Tirages au hasard | 34 millions | sans objet | 49 millions | sans objet |
+
+Le journal écrit le compte à 10 000 puis à chaque million. Le nom de la texture des armures n'est pas comparé en jeu :
+seuls ses tests unitaires le couvrent.

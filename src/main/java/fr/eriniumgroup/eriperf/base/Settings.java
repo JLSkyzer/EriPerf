@@ -32,7 +32,9 @@ public final class Settings {
             "canary", List.of("optsallocs.fastNbtMaps"),
             "radium", List.of("optsallocs.fastNbtMaps"),
             "radon", List.of("threadingchunkio.enabled"),
-            "dimthread", List.of("optsscheduling.midTickChunkTasks"));
+            "dimthread", List.of("optsscheduling.midTickChunkTasks"),
+            // Its ships are blocks the sections around an entity know nothing about.
+            "valkyrienskies", List.of("optsentities.fluids", "optsentities.supportingBlock"));
 
     /** The generation steps that parallel generation runs side by side. */
     public enum WorldgenStep {
@@ -75,6 +77,7 @@ public final class Settings {
     private final int maxViewDistance;
     private final boolean verifyChunkSerializer;
     private final boolean fastNewWorlds;
+    private final boolean verifyShortcuts;
 
     private Settings(ThreadCount threads, Set<String> offSwitches, Map<ModModule, String> disabled,
                      Set<ModModule> debug, boolean counters, int stallSeconds, int eventBuffer,
@@ -84,7 +87,8 @@ public final class Settings {
                      AutoSaveMode autoSaveMode,
                      long autoSaveDelayMillis, int noTickMaxConcurrentChunkLoads, boolean noTickCompatibilityMode,
                      boolean noTickEnsureChunkCorrectness, int maxViewDistance,
-                     boolean verifyChunkSerializer, int chunksPerSecond, boolean fastNewWorlds) {
+                     boolean verifyChunkSerializer, int chunksPerSecond, boolean fastNewWorlds,
+                     boolean verifyShortcuts) {
         this.threads = threads;
         this.offSwitches = offSwitches;
         this.disabled = disabled;
@@ -111,6 +115,7 @@ public final class Settings {
         this.verifyChunkSerializer = verifyChunkSerializer;
         this.chunksPerSecond = chunksPerSecond;
         this.fastNewWorlds = fastNewWorlds;
+        this.verifyShortcuts = verifyShortcuts;
     }
 
     public static Settings get() {
@@ -266,6 +271,18 @@ public final class Settings {
             offSwitches.add("optschunkaccess.asyncrequest.");
         }
 
+        if (!config.getBoolean("optsentities.fluids", true,
+                "Do not read the blocks around an entity to find the fluids that push it when its chunk sections hold none")) {
+            offSwitches.add("optsentities.fluids.");
+        }
+        if (!config.getBoolean("optsentities.supportingBlock", true,
+                "Read only the blocks an entity touches to find the one it stands on, not those around them")) {
+            offSwitches.add("optsentities.support.");
+        }
+        boolean verifyShortcuts = config.getBoolean("debug.verifyShortcuts", false,
+                "Run the shortcuts of opts-entities and opts-ticking and the game's own way, compare and log the "
+                        + "differences; slower");
+
         int noTickLoads = (int) config.getLong("notickvd.maxConcurrentChunkLoads", threads.threads() + 1, 1,
                 Integer.MAX_VALUE, "Chunks beyond the simulation distance loaded at once: lower for the nearest ones "
                         + "to arrive sooner, higher to load them all faster");
@@ -291,7 +308,7 @@ public final class Settings {
                 counters && !disabled.containsKey(ModModule.BASE), stall, buffer, enforceRandom, softLimit, hardLimit,
                 streamVersion, hideSync, oneAtATime, reduceLocks, asyncScheduling, midTickInterval, midTickBudget, autoSave,
                 autoSaveDelay, noTickLoads, noTickCompatibility, noTickCorrectness, maxViewDistance, verifySerializer,
-                chunksPerSecond, fastNewWorlds);
+                chunksPerSecond, fastNewWorlds, verifyShortcuts);
     }
 
     /** C2ME's: the largest distance whose chunks, at 0.6 MiB each, still leave 1 GiB of the memory. */
@@ -355,6 +372,9 @@ public final class Settings {
             case CLIENT_UNCAPVD -> "Client: render distance beyond 32 in the video settings";
             case REWRITES_CHUNK_SERIALIZER -> "EXPERIMENTAL, keep backups: saves chunks without building their tags; "
                     + "stands aside when a mod listens to the chunk save event or changes the serializer";
+            case OPTS_ENTITIES -> "Entities read fewer blocks around them on each tick, same behaviour";
+            case OPTS_TICKING -> "Random ticks (crops, grass, leaves...) no longer read the blocks that do nothing, same behaviour";
+            case CLIENT_RENDERING -> "Client: less work for each entity drawn, same picture";
         };
     }
 
@@ -435,6 +455,10 @@ public final class Settings {
     /** Whether a world created now gets fast generation, unless its creation screen says otherwise. */
     public boolean fastNewWorlds() {
         return fastNewWorlds;
+    }
+
+    public boolean verifyShortcuts() {
+        return verifyShortcuts;
     }
 
     public boolean verifyChunkSerializer() {

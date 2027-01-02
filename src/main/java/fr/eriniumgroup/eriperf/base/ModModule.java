@@ -1,6 +1,6 @@
 package fr.eriniumgroup.eriperf.base;
 
-/** The parts of the mod that can be turned on or off, named after the C2ME module they port. */
+/** The parts of the mod that can be turned on or off; those ported from C2ME keep the name they have there. */
 public enum ModModule {
     BASE("base", "base"), SERVER_UTILS("server-utils", "serverutils"), OPTS_MATH("opts-math", "optsmath"),
     OPTS_WORLDGEN_GENERAL("opts-worldgen-general", "optsworldgengeneral"),
@@ -16,7 +16,9 @@ public enum ModModule {
     OPTS_SCHEDULING("opts-scheduling", "optsscheduling"),
     OPTS_CHUNK_ACCESS("opts-chunk-access", "optschunkaccess"),
     NOTICKVD("notickvd", "notickvd"), CLIENT_UNCAPVD("client-uncapvd", "clientuncapvd"),
-    REWRITES_CHUNK_SERIALIZER("rewrites-chunk-serializer", "rewriteschunkserializer");
+    REWRITES_CHUNK_SERIALIZER("rewrites-chunk-serializer", "rewriteschunkserializer"),
+    OPTS_ENTITIES("opts-entities", "optsentities"), OPTS_TICKING("opts-ticking", "optsticking"),
+    CLIENT_RENDERING("client-rendering", "clientrendering");
 
     public final String id;
     /** Config section and mixin sub-package. */

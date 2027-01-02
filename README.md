@@ -32,6 +32,18 @@ compte sur cette réécriture.
 environ 10 % plus vite, pour un terrain un peu différent. Désactivée par défaut, jamais appliquée à un monde
 existant. Différences mesurées et limites : `docs/generation-rapide.md`.
 
+**Au-delà des chunks**, des modules propres à EriPerf, qui ne viennent pas de C2ME, visent ce que le jeu fait à chaque
+tick ou à chaque image sans en avoir besoin :
+
+- `opts-entities` : une entité loin de tout fluide ne cherche plus lesquels la poussent, et le bloc sous ses pieds est
+  trouvé sans lire tous ses voisins ;
+- `opts-ticking` : les tirages au hasard (pousse, herbe, neige) ne lisent plus les blocs qui n'en font rien ;
+- `client-rendering` : le nom de la texture d'une armure n'est plus fabriqué par un formatage de texte à chaque image.
+
+Mesuré sur un mini PC, avec une douzaine de mods d'optimisation déjà présents : 17 % de mémoire allouée en moins par le
+fil du serveur, et des ticks plus courts d'environ 3 % en moyenne, un écart proche de celui entre deux passages
+identiques. Le nombre d'images par seconde ne change pas. Détails : `docs/mesures.md`.
+
 Est aussi porté, mais **éteint par défaut** parce qu'expérimental : `rewrites-chunk-serializer`, qui sauvegarde un chunk
 sans construire ses balises. Il ne fait rien dès qu'un autre mod écoute la sauvegarde des chunks ; garder des copies du
 monde avant de l'allumer. Aucun gain de débit n'en est mesuré.
@@ -127,6 +139,10 @@ commentaire donne la valeur par défaut.
 | `optsworldgenvanilla.shareSurfaceHeights` | `true` | La hauteur du sol d'une colonne est calculée une fois pour tous les chunks voisins qui la demandent ; à couper si les fonctions de densité d'un mod dépendent du chunk généré |
 | `optsworldgenvanilla.useEndBiomeCache` | `true` | Cache des biomes de l'End ; à couper si un datapack les fait dépendre de la hauteur |
 | `optsallocs.fastNbtMaps` | `true` | Étiquettes NBT sur des collections fastutil ; coupé tout seul avec `lithium`, `canary` ou `radium` |
+| `optsentities.enabled`, `optsticking.enabled`, `clientrendering.enabled` | `true` | Un module propre à EriPerf |
+| `optsentities.fluids` | `true` | Une entité loin de tout fluide n'en cherche plus ; coupé tout seul avec `valkyrienskies` |
+| `optsentities.supportingBlock` | `true` | Recherche plus courte du bloc sous une entité ; coupé tout seul avec `valkyrienskies` |
+| `debug.verifyShortcuts` | `false` | Refait aussi le calcul du jeu à chaque raccourci des modules propres, compare et écrit les différences au journal ; plus lent |
 | `fastworldgen.newWorlds` | `false` | Les mondes créés ensuite ont la génération rapide (`docs/generation-rapide.md`) ; un monde existant ne change jamais. Coupé avec `base.enabled` |
 | `log.base`, `log.serverutils` | `false` | Journal détaillé d'un module |
 

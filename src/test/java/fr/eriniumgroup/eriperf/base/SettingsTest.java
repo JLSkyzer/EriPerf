@@ -156,6 +156,34 @@ class SettingsTest {
         assertTrue(worldgen.enabled(ModModule.THREADING_LIGHTING));
     }
 
+    private static final String ENTITIES = "fr.eriniumgroup.eriperf.mixin.optsentities.";
+
+    @Test
+    void eachShortcutForEntitiesHasItsOwnSwitch() throws IOException {
+        Settings byDefault = read(null, Map.of());
+        Files.delete(dir.resolve("eriperf.toml"));
+        Settings noFluids = read("version = 1\n[optsentities]\nfluids = false\n", Map.of());
+        Files.delete(dir.resolve("eriperf.toml"));
+        Settings noSupport = read("version = 1\n[optsentities]\nsupportingBlock = false\n", Map.of());
+
+        assertTrue(byDefault.mixinEnabled(ENTITIES + "fluids.MixinEntity"));
+        assertTrue(byDefault.mixinEnabled(ENTITIES + "support.MixinEntity"));
+        assertFalse(noFluids.mixinEnabled(ENTITIES + "fluids.MixinEntity"));
+        assertTrue(noFluids.mixinEnabled(ENTITIES + "support.MixinEntity"));
+        assertTrue(noSupport.mixinEnabled(ENTITIES + "fluids.MixinEntity"));
+        assertFalse(noSupport.mixinEnabled(ENTITIES + "support.MixinEntity"));
+    }
+
+    @Test
+    void theShortcutsAreComparedWithTheGameOnlyOnRequest() throws IOException {
+        Settings byDefault = read(null, Map.of());
+        Files.delete(dir.resolve("eriperf.toml"));
+        Settings asked = read("version = 1\n[debug]\nverifyShortcuts = true\n", Map.of());
+
+        assertFalse(byDefault.verifyShortcuts());
+        assertTrue(asked.verifyShortcuts());
+    }
+
     private static final String SCHEDULING = "fr.eriniumgroup.eriperf.mixin.optsscheduling.";
     private static final String ASYNC_REQUEST =
             "fr.eriniumgroup.eriperf.mixin.optschunkaccess.asyncrequest.MixinServerChunkCache";

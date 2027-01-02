@@ -122,13 +122,18 @@
     "notickvd.MixinChunkHolder",
     "notickvd.MixinServerChunkCache",
     "notickvd.MixinLevel",
-    "notickvd.MixinLevelChunk"
+    "notickvd.MixinLevelChunk",
+    "base.sections.MixinLevelChunkSection",
+    "optsentities.fluids.MixinEntity",
+    "optsentities.support.MixinEntity",
+    "optsticking.MixinServerLevel"
   ],
   "client": [
     "base.fastworldgen.MixinCreateWorldScreen",
     "base.fastworldgen.MixinWorldTab",
     "clientuncapvd.MixinOptions",
-    "clientuncapvd.MixinSodiumGameOptionPages"
+    "clientuncapvd.MixinSodiumGameOptionPages",
+    "clientrendering.MixinHumanoidArmorLayer"
   ],
   "injectors": {"defaultRequire": 1},
   "overwrites": {"conformVisibility": true}
